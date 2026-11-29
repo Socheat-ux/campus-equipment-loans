@@ -21,8 +21,8 @@ async function request(path, { method = "GET", body } = {}) {
   return data;
 }
 
-export const listAdminBorrowRequests = (status) =>
-  request(`/?status=${encodeURIComponent(status)}`).then((data) => data);
+export const listAdminBorrowRequests = (status, due) =>
+  request(`/?status=${encodeURIComponent(status)}${due ? `&due=${encodeURIComponent(due)}` : ""}`).then((data) => data);
 export const approveBorrowRequest = (id) =>
   request(`/${encodeURIComponent(id)}/approve`, { method: "POST", body: {} }).then((data) => data.request);
 export const rejectBorrowRequest = (id, reason) =>

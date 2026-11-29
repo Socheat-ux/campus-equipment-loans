@@ -32,6 +32,7 @@ const ROUTES = [
   ["POST", "/api/admin/borrow-requests/1/return", "admin"],
   ["POST", "/api/admin/borrow-requests/1/cancel", "admin"],
   ["GET", "/api/admin/overdue", "admin"],
+  ["GET", "/api/admin/overview", "admin"],
   ["GET", "/api/notifications", "signed-in"],
   ["POST", "/api/notifications/read", "signed-in"],
   ["POST", "/api/notifications/read-all", "signed-in"],

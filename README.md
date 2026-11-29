@@ -65,6 +65,12 @@ The API is mounted at `/api/borrow-requests`: `GET /` lists the caller's request
 Administrators can view overdue approved loans at `/admin/overdue` in the dashboard or through `/api/admin/overdue`. A loan is overdue when its stored return date is before the server's current calendar date; pending, rejected and returned requests are excluded. Borrowers see their due date and remaining or overdue days under My Requests. When the notification bell checks for updates, it creates a reminder for approved loans due the next day. The local test seed adds a clearly marked sample loan so the overdue page has a demo row.
 Students and faculty can cancel their own pending requests through `POST /api/borrow-requests/:id/cancel`; administrators can cancel approved or rejected requests through their admin request page. Cancelling an approved loan restores its equipment stock. The admin page also lets staff record actual returns, which saves the return time and restores stock.
 
+## Overview
+
+Administrators have a single summary page at `/admin/overview`, behind the same `RoleGate` as the other admin pages. It shows pending requests, approved loans still out, overdue loans and loans due today; each number links to the list with that filter applied (`/admin/requests?status=pending`, `?status=approved`, `/admin/overdue` and `?status=approved&due=today`). The borrow-request list reads those query parameters, so a card opens on the matching rows.
+
+The page calls `GET /api/admin/overview`, which `requireAdmin(db)` protects: guests get `401`, students and faculty get `403`. It returns `counts` (`pending`, `onLoan`, `overdue`, `dueToday`), `today`, the Phnom Penh `month` range and `topItems`: the five most borrowed items in that calendar month with their loan counts. Only approved and returned requests count as loans, and the month boundaries use `Asia/Phnom_Penh`, so the report follows the reader's calendar even when the server runs in another zone.
+
 ## Add to it
 
 - Protect an API route with `requireAuth(db)` (any signed-in user) or `requireRole(db, "admin")` (only those roles; `requireRole(db, "student", "faculty")` works too) from `backend/auth.js`. Both answer 401 without a session, `requireRole` answers 403 for other roles, and both set `req.user` to `{ id, email, fullName, role }`. A misspelt role name stops the server at startup. `requireAdmin(db)` is the same as `requireRole(db, "admin")`.
@@ -77,7 +83,7 @@ Students and faculty can cancel their own pending requests through `POST /api/bo
 
 ## Roles
 
-There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. The Users page shows these roles as read-only marks; `ROLES` in `shared/rules.js` is the shared list of allowed values.
+There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/admin/overview`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. The Users page shows these roles as read-only marks; `ROLES` in `shared/rules.js` is the shared list of allowed values.
 
 ## Notifications
 
