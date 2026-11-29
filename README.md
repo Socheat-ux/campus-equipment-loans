@@ -10,18 +10,19 @@ A web system for borrowing and returning CADT equipment. Students and faculty si
 
 ## Run it
 
-You need Node 22.16 or newer. From the repo root, the first time:
+You need Node 22.16 or newer and npm, which comes with Node. Check with `node --version`. No database to install: without a `DATABASE_URL` the app keeps its data in a local folder (`data/pgdata`).
 
-```
-npm install
-cp .env.example .env    # optional, the defaults work locally
-npm run seed:test       # test accounts and a few sample items
-npm run dev:all         # API on http://localhost:3000 and app on http://localhost:5173
-```
+Run every command from the repo root, in this order, the first time:
 
-Open http://localhost:5173 and sign in with a test account. `npm run dev:all` stops both servers on Ctrl+C. To run them in separate terminals instead, use `npm run dev:server` and `npm run dev`.
+1. `npm install`
+2. Optional: copy `.env.example` to `.env` (`cp .env.example .env` in Git Bash, `copy .env.example .env` in PowerShell or cmd). The defaults already work locally. Leave `DATABASE_URL` unset: if it is set, the app reads and writes that database instead of the local folder.
+3. `npm run seed:test` creates the test accounts and a few sample items.
+4. `npm run dev:all` starts the API on http://localhost:3000 and the app on http://localhost:5173.
+5. Open http://localhost:5173 and sign in as `test.admin@cadt.edu.kh` with the password `testpass123`. The student and faculty accounts are listed below.
 
-Run the tests with `npm test`. For a single-process build, run `npm run build` and then `npm start`.
+The API prints a "WARNING: NODE_ENV is not production" line when it starts. That is expected on your own machine. Ctrl+C stops both servers. To run them in two terminals instead, use `npm run dev:server` and `npm run dev`. Running only `npm run dev` shows the page, but sign in and every other request fail and the terminal prints `ECONNREFUSED`, because the API is not running.
+
+Run the tests with `npm test`. It takes a few minutes. For a single-process build, run `npm run build` and then `npm start`, which serves the app and the API on port 3000.
 
 `npm run seed:test` creates one account per role in the local database (`PGDATA_DIR`, default `data/pgdata`; the script reads `.env` too), all with the password `testpass123`: `test.student@student.cadt.edu.kh` (student), `test.faculty@cadt.edu.kh` (faculty) and `test.admin@cadt.edu.kh` (administrator). Running it again resets them. The local folder belongs to one process at a time: stop `npm run dev:server` before `npm run seed:test`, `npm run seed:demo`, `npm run copy-db` or the promote command below, or they stop with a message that the folder is in use. It adds sample equipment only when the catalogue is empty and creates one marked overdue loan for the admin demo. It refuses to run when `NODE_ENV=production` or when `DATABASE_URL` is set, because the password is public. To seed a remote database on purpose, run `npm run seed:test -- --remote`.
 
@@ -44,7 +45,7 @@ To move the data of the old SQLite version, copy `app.db` somewhere safe and run
 
 ## Equipment and administrators
 
-Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view each account's role at `/users`. The catalogue at `/` is public, and the dashboard at `/dashboard` lists the same equipment for every signed-in user, with search and filters. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add and edit use `requireAdmin(db)`, so students and faculty get `403`.
+Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view each account's role at `/users`. The catalogue at `/` is public. The dashboard at `/dashboard` is for administrators only: it lists the equipment with search and filters, and each row has Edit and Delete. Delete asks for confirmation first. Students and faculty who open `/dashboard` see a "not allowed" page. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add, edit and delete use `requireAdmin(db)`, so students and faculty get `403`. `DELETE /api/equipment/:id` answers `204`, `404` for an unknown id, and `409` when the item already has borrow requests, so an item with history cannot be deleted.
 
 ## Viewing roles
 
