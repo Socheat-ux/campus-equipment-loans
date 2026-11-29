@@ -3,13 +3,15 @@ import { requireAdmin } from "./auth.js";
 import { isId, withTransaction } from "./db.js";
 import { equipmentInput } from "../shared/rules.js";
 
-const selectColumns = "SELECT id, name, category, quantity, available FROM equipment";
+const selectColumns = "SELECT id, name, category, quantity, available, asset_id, location FROM equipment";
 const asEquipment = (row) => ({
   id: row.id,
   name: row.name,
   category: row.category,
   quantity: row.quantity,
   available: row.available,
+  assetId: row.asset_id,
+  location: row.location,
 });
 
 export function equipmentRouter(db) {

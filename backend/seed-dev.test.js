@@ -35,6 +35,24 @@ test("test accounts can log in with their role, and seeding twice keeps one row 
   }
 });
 
+test("seeding gives sample equipment A001 and A005 rooms instead of the Main store default", async (t) => {
+  const db = await openDb(":memory:");
+  t.after(() => db.close());
+  const insert = db.prepare("INSERT INTO equipment (name, category, quantity) VALUES (?, ?, ?)");
+  await insert.run("Dell Latitude 5440 Laptop", "Laptop", 1);
+  await insert.run("Epson EB-X49 Projector", "Projector", 1);
+
+  await seedTestAccounts(db);
+
+  const rooms = await db
+    .prepare("SELECT name, location FROM equipment WHERE name IN (?, ?) ORDER BY id")
+    .all("Dell Latitude 5440 Laptop", "Epson EB-X49 Projector");
+  assert.deepEqual(rooms.map(({ name, location }) => ({ name, location })), [
+    { name: "Dell Latitude 5440 Laptop", location: "A001" },
+    { name: "Epson EB-X49 Projector", location: "A005" },
+  ]);
+});
+
 test("the script refuses production and creates no database file", () => {
   const dir = mkdtempSync(join(tmpdir(), "seed-dev-"));
   try {
