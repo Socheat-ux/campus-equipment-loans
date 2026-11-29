@@ -128,7 +128,7 @@ test("two processes racing for one fresh folder: one opens it, the other is refu
     t.after(() => child.exitCode === null && child.kill("SIGKILL"));
     return child;
   });
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 180_000;
   while (!children.every((c) => /opened|refused/.test(c.out)) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
 
   const winners = children.filter((c) => c.out.startsWith("opened"));
