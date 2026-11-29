@@ -45,15 +45,14 @@ To move the data of the old SQLite version, copy `app.db` somewhere safe and run
 
 ## Equipment and administrators
 
-Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view each account's role at `/users`. The catalogue at `/` is public. The dashboard at `/dashboard` is for administrators only: it lists the equipment with search and filters, and each row has Edit and Delete. Delete asks for confirmation first. Students and faculty who open `/dashboard` see a "not allowed" page. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add, edit and delete use `requireAdmin(db)`, so students and faculty get `403`. `DELETE /api/equipment/:id` answers `204`, `404` for an unknown id, and `409` when the item already has borrow requests, so an item with history cannot be deleted.
+Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view accounts and change their roles at `/users`. The catalogue at `/` is public. The dashboard at `/dashboard` is for administrators only: it lists the equipment with search and filters, and each row has Edit and Delete. Delete asks for confirmation first. Students and faculty who open `/dashboard` see a "not allowed" page. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add, edit and delete use `requireAdmin(db)`, so students and faculty get `403`. `DELETE /api/equipment/:id` answers `204`, `404` for an unknown id, and `409` when the item already has borrow requests, so an item with history cannot be deleted.
 
-## Viewing roles
+## Users and roles
 
-The Users page at `/users` (also reachable from the Users item in the dashboard sidebar) lists accounts and marks each one with its role. It is read-only: there is no control to switch an account between student, faculty and admin. The page calls `GET /api/users`, which uses `requireAdmin(db)`: guests get `401`, students and faculty get `403`, and the response never includes password hashes.
+The Users page at `/users` (also reachable from the Users item in the dashboard sidebar) lists accounts and marks each one with its role. Each row has a menu with Change Role, which opens a dialog to pick Student, Faculty or Administrator. Promoting an account to administrator asks for a second confirmation. The page calls `GET /api/users` and `PATCH /api/users/:id/role`, which use `requireAdmin(db)`: guests get `401`, students and faculty get `403`, and the response never includes password hashes.
 
-Student and faculty roles come from the email address at signup. To grant the admin role, promote an account directly in the database as shown below. The `PATCH /api/users/:id/role` endpoint still exists for administrative scripts: it takes a JSON body such as `{ "role": "admin" }`, uses the same admin guard, accepts only `student`, `faculty` and `admin` (`400` otherwise), answers `404` for an unknown id and `415` for a non-JSON write, refuses to demote the last administrator, and takes effect on that user's next request.
-
-Administrators are not created at signup. To create the very first one, promote an existing account directly in the database:
+Student and faculty roles come from the email address at signup. After that, an administrator can change any account's role on the Users page. `PATCH /api/users/:id/role` takes a JSON body such as `{ "role": "admin" }`, accepts only `student`, `faculty` and `admin` (`400` otherwise), answers `404` for an unknown id and `415` for a non-JSON write, refuses with `409` to demote the last administrator, and takes effect on that user's next request.
+Administrators are not created at signup. To create the very first one, when there is no administrator yet to open the Users page, promote an existing account directly in the database:
 
 ```
 node --env-file-if-exists=.env --input-type=module -e 'import { openDb } from "./backend/db.js"; const db = await openDb(process.env.DATABASE_URL || process.env.PGDATA_DIR || "data/pgdata"); await db.prepare("UPDATE users SET role = ? WHERE email = ?").run("admin", "lastname.firstname@cadt.edu.kh"); await db.close();'
@@ -86,7 +85,7 @@ The page calls `GET /api/admin/overview`, which `requireAdmin(db)` protects: gue
 
 ## Roles
 
-There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/admin/overview`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. The Users page shows these roles as read-only marks; `ROLES` in `shared/rules.js` is the shared list of allowed values.
+There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/admin/overview`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. An administrator changes a role on the Users page; `ROLES` in `shared/rules.js` is the shared list of allowed values.
 
 ## Notifications
 
