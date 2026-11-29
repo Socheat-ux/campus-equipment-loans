@@ -163,7 +163,8 @@ test("200 random operations never break 0 <= available <= total or total - avail
         assert.equal(res.status, op === "approve" && before.available < 1 ? 409 : 200, `step ${step} ${op}`);
       }
     } else if (op === "return" || op === "cancel") {
-      const open = op === "return" ? await byStatus(id, "approved") : [...(await byStatus(id, "approved")), ...(await byStatus(id, "rejected"))];
+      // Rejected requests are closed: only approved loans can be returned or cancelled.
+      const open = await byStatus(id, "approved");
       if (open.length) assert.equal((await (op === "return" ? h.giveBack : h.cancel)(pick(open))).status, 200, `step ${step} ${op}`);
     } else {
       const total = Math.floor(rand() * 7);

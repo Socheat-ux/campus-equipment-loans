@@ -222,13 +222,11 @@ export default function AdminBorrowRequests() {
                                 </button>
                               )}
                             </div>
-                          ) : (request.status === "approved" || request.status === "rejected") ? (
+                          ) : request.status === "approved" ? (
                             <div className="dash-request-actions">
-                              {request.status === "approved" && (
-                                <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => markReturned(request)}>
-                                  Record return
-                                </button>
-                              )}
+                              <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => markReturned(request)}>
+                                Record return
+                              </button>
                               <button
                                 type="button"
                                 className="dash-reject-btn"
@@ -243,6 +241,8 @@ export default function AdminBorrowRequests() {
                                 Cancel
                               </button>
                             </div>
+                          ) : request.status === "rejected" && request.decisionReason ? (
+                            <span className="dash-status is-out">Reason: {request.decisionReason}</span>
                           ) : null}
                         </td>
                       )}

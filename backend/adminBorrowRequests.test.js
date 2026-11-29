@@ -182,6 +182,49 @@ test("rejection saves the reason, leaves stock alone and notifies the student", 
   assert.deepEqual(await again.json(), { error: "Only pending requests can be rejected." });
 });
 
+test("an admin cannot cancel a rejected request and erase its reason", async (t) => {
+  const { db, call, signup, addEquipment, createRequest } = await start(t);
+  const admin = await signup("chan.nita@cadt.edu.kh", "admin");
+  const student = await signup("sok.dara@student.cadt.edu.kh");
+  const equipmentId = await addEquipment("Canon lens", 2);
+  const request = await createRequest(student, equipmentId, "Canon lens");
+
+  const rejected = await call(
+    "POST",
+    `/api/admin/borrow-requests/${request.id}/reject`,
+    { reason: "Lens is broken" },
+    admin.cookie,
+  );
+  assert.equal(rejected.status, 200);
+  assert.equal((await rejected.json()).request.status, "rejected");
+
+  // This is the response that powers My requests, where the reason is shown to the student.
+  const myRequest = async () => {
+    const res = await call("GET", "/api/borrow-requests", undefined, student.cookie);
+    assert.equal(res.status, 200);
+    return (await res.json()).requests.find((row) => row.id === request.id);
+  };
+  const before = await myRequest();
+  assert.equal(before.status, "rejected");
+  assert.equal(before.decisionReason, "Lens is broken");
+
+  const cancel = await call("POST", `/api/admin/borrow-requests/${request.id}/cancel`, {}, admin.cookie);
+  assert.equal(cancel.status, 409);
+  assert.deepEqual(await cancel.json(), { error: "Only approved requests can be cancelled by admin." });
+
+  assert.deepEqual(
+    await db.prepare("SELECT status, decision_reason FROM borrow_requests WHERE id = ?").get(request.id),
+    { status: "rejected", decision_reason: "Lens is broken" },
+  );
+  const after = await myRequest();
+  assert.equal(after.status, "rejected");
+  assert.equal(after.decisionReason, "Lens is broken");
+
+  const notices = await db.prepare("SELECT type, reason FROM notifications WHERE user_id = ? ORDER BY id").all(student.id);
+  assert.equal(notices.length, 2, "the refused cancel sends no new notification");
+  assert.deepEqual(notices[1], { type: "request_rejected", reason: "Lens is broken" });
+});
+
 test("a rejection needs a short reason", async (t) => {
   const { call, signup, addEquipment, createRequest } = await start(t);
   const admin = await signup("chan.nita@cadt.edu.kh", "admin");

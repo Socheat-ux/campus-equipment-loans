@@ -183,7 +183,7 @@ test("a shared rule allows the last allowed day and refuses the next one", () =>
 test("a borrow date at the maximum advance window is accepted", async (t) => {
   const { db, call, signup, addEquipment } = await start(t);
   const student = await signup("sok.dara");
-  const equipmentId = addEquipment("Projector", 1);
+  const equipmentId = await addEquipment("Projector", 1);
   const borrowDate = addDaysISO(todayISO(), BORROW_MAX_ADVANCE_DAYS);
 
   const res = await call("POST", "/api/borrow-requests", { equipmentId, borrowDate }, student.cookie);
@@ -191,13 +191,13 @@ test("a borrow date at the maximum advance window is accepted", async (t) => {
   const { request } = await res.json();
   assert.equal(request.borrowDate, borrowDate);
   assert.equal(request.returnDate, addDaysISO(borrowDate, BORROW_MAX_DAYS));
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM borrow_requests").get().n, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM borrow_requests").get()).n, 1);
 });
 
 test("a borrow date beyond the maximum advance window is refused", async (t) => {
   const { db, call, signup, addEquipment } = await start(t);
   const student = await signup("sok.dara");
-  const equipmentId = addEquipment("Projector", 1);
+  const equipmentId = await addEquipment("Projector", 1);
   const borrowDate = addDaysISO(todayISO(), BORROW_MAX_ADVANCE_DAYS + 1);
 
   const res = await call("POST", "/api/borrow-requests", { equipmentId, borrowDate }, student.cookie);
@@ -205,7 +205,7 @@ test("a borrow date beyond the maximum advance window is refused", async (t) => 
   const body = await res.json();
   assert.equal(body.error, borrowDateTooFarMessage());
   assert.equal(body.fields.borrowDate, borrowDateTooFarMessage());
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM borrow_requests").get().n, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM borrow_requests").get()).n, 0);
 });
 
 test("submitting without a session is rejected", async (t) => {

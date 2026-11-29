@@ -280,8 +280,9 @@ export function adminBorrowRequestsRouter(db) {
     if (!isId(id)) return res.status(404).json({ error: "Request not found." });
     const request = await findRequest(id);
     if (!request) return res.status(404).json({ error: "Request not found." });
-    if (!["approved", "rejected"].includes(request.status)) {
-      return res.status(409).json({ error: "Only approved or rejected requests can be cancelled by admin." });
+    // A rejection is already a final decision with a reason the student must keep seeing.
+    if (request.status !== "approved") {
+      return res.status(409).json({ error: "Only approved requests can be cancelled by admin." });
     }
     const reasonRaw = req.body?.reason;
     const reason = typeof reasonRaw === "string" ? reasonRaw.trim() : "";
@@ -300,8 +301,8 @@ export function adminBorrowRequestsRouter(db) {
     try {
       await withTransaction(db, async (tx) => {
         const current = await lockRequest(tx, id);
-        if (!current || !["approved", "rejected"].includes(current.status)) {
-          throw conflict("Only approved or rejected requests can be cancelled by admin.");
+        if (!current || current.status !== "approved") {
+          throw conflict("Only approved requests can be cancelled by admin.");
         }
         await tx.prepare("SELECT id FROM equipment WHERE id = ? FOR NO KEY UPDATE").get(current.equipment_id);
         const decidedAt = new Date().toISOString();
