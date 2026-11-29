@@ -362,6 +362,7 @@
 .dash-empty .dash-clear-btn { height: auto; }
 
 .dash-table-wrap { overflow-x: auto; }
+.dash-users-table-wrap { overflow: visible; }
 .dash-table { width: 100%; font-size: 0.85rem; border-collapse: collapse; }
 .dash-table th {
   padding: 11px 22px;
@@ -451,12 +452,57 @@
   border-radius: 8px;
 }
 .dash-edit-btn:hover { background: #e2eeff; }
+.dash-edit-btn:disabled { color: var(--dash-muted); cursor: default; background: #f1f6fd; border-color: var(--dash-border); }
 .dash-row-actions {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
+.dash-more-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--dash-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+.dash-more-btn:hover { color: var(--dash-text); background: #f1f6fd; }
+.dash-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 136px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  box-shadow: 0 12px 28px rgba(15, 40, 82, 0.14);
+}
+.dash-more-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--dash-navy);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+.dash-more-menu button:hover { background: #f1f6fd; }
 .dash-delete-btn {
   display: inline-flex;
   align-items: center;
@@ -677,6 +723,19 @@
 .dash-review-dialog .dash-drawer-head { padding: 22px 24px 16px; }
 .dash-review-dialog .dash-drawer-body { padding: 8px 24px 24px; }
 .dash-review-dialog .dash-drawer-foot { padding: 14px 24px; }
+.dash-role-dialog { width: min(420px, 100%); }
+.dash-role-dialog .field label { display: block; margin-bottom: 7px; font-size: 0.82rem; font-weight: 700; color: var(--dash-navy); }
+.dash-role-dialog select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--dash-text);
+  background: #fbfdff;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+}
 .dash-review-details { margin: 0; }
 .dash-review-details div {
   display: grid;
@@ -747,6 +806,7 @@
   .dash-account-text { display: none; }
   .dash-panel-head { align-items: stretch; }
   .dash-filters { width: 100%; }
+  .dash-users-table-wrap { overflow-x: auto; }
   .dashboard .dash-search,
   .dashboard .dash-search input { width: 100%; }
   .dashboard .dash-filters select { flex: 1; min-width: 0; }
