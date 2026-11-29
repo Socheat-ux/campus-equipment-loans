@@ -55,10 +55,11 @@ const contains = (text) => `%${text.replace(/[!%_]/g, (c) => `!${c}`)}%`;
 
 // Turns the list's query string into a WHERE clause. Every value is bound, never pasted into the SQL.
 // status: one status or "all" (default "pending"); from and to: borrow date range, inclusive;
-// item: part of the item name or asset ID; borrower: part of the full name or email.
+// item: part of the item name or asset ID; borrower: part of the full name or email;
+// due: "today" narrows the return date to the current Cambodia day.
 export function historyFilter(query) {
   const value = (name) => query[name] ?? "";
-  for (const name of ["status", "from", "to", "item", "borrower"]) {
+  for (const name of ["status", "from", "to", "item", "borrower", "due"]) {
     if (typeof value(name) !== "string") return { error: `Use ${name} once.` };
   }
   const status = value("status") || "pending";
@@ -70,6 +71,8 @@ export function historyFilter(query) {
   if (from && !parseISODate(from)) return { error: "From must be a date like 2026-11-01." };
   if (to && !parseISODate(to)) return { error: "To must be a date like 2026-11-30." };
   if (from && to && from > to) return { error: "From must be on or before To." };
+  const due = value("due");
+  if (due && due !== "today") return { error: "Due must be today." };
   const item = value("item").trim();
   const borrower = value("borrower").trim();
   if (item.length > SEARCH_MAX || borrower.length > SEARCH_MAX) {
@@ -87,6 +90,7 @@ export function historyFilter(query) {
   if (status !== "all") add("r.status = ?", status);
   if (from) add("r.borrow_date >= ?", from);
   if (to) add("r.borrow_date <= ?", to);
+  if (due) add("r.return_date = ?", todayISO());
   // Postgres LIKE is case-sensitive, so the searches use ILIKE to ignore case.
   if (item) add("(e.name ILIKE ? ESCAPE '!' OR e.asset_id ILIKE ? ESCAPE '!')", contains(item), contains(item));
   if (borrower) add("(u.full_name ILIKE ? ESCAPE '!' OR u.email ILIKE ? ESCAPE '!')", contains(borrower), contains(borrower));
@@ -153,6 +157,12 @@ export function adminBorrowRequestsRouter(db) {
       (await db.prepare("SELECT status, COUNT(*)::int AS n FROM borrow_requests GROUP BY status").all()).map((row) => [row.status, row.n]),
     );
     const counts = Object.fromEntries(STATUSES.map((name) => [name, totals[name] ?? 0]));
+    // Only the due-today view needs this extra tab count; other responses keep their established shape.
+    if (filter.due) {
+      counts.dueToday = (
+        await db.prepare("SELECT COUNT(*)::int AS n FROM borrow_requests WHERE status = 'approved' AND return_date = ?").get(todayISO())
+      ).n;
+    }
     return res.json({ requests: rows, counts, today: todayISO(), viewerId: req.user.id });
   });
 

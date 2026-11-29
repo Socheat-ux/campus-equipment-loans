@@ -15,14 +15,34 @@ import {
 const FILTERS = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
+  { key: "dueToday", label: "Due today" },
   { key: "rejected", label: "Rejected" },
   { key: "cancelled", label: "Cancelled" },
 ];
 
 const EMPTY_COUNTS = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
 
+// Links from the overview arrive as a query string, so the list can open with the matching filter already applied.
+const readFilter = () => {
+  const params = new URLSearchParams(globalThis.location?.search ?? "");
+  const requested = params.get("status");
+  const status = FILTERS.some(({ key }) => key === requested) ? requested : "pending";
+  return { status, due: params.get("due") === "today" ? "today" : "" };
+};
+
+const writeFilter = ({ status, due }) => {
+  if (!globalThis.history?.replaceState) return;
+  const url = new URL(globalThis.location?.href ?? "http://localhost/admin/requests");
+  url.searchParams.set("status", status);
+  if (due) url.searchParams.set("due", due);
+  else url.searchParams.delete("due");
+  globalThis.history.replaceState(null, "", `${url.pathname}${url.search}`);
+};
+
+const requestFilter = ({ status, due }) => ({ status: due === "today" ? "approved" : status, due });
+
 export default function AdminBorrowRequests() {
-  const [status, setStatus] = useState("pending");
+  const [filter, setFilter] = useState(readFilter);
   const [data, setData] = useState({ requests: [], counts: EMPTY_COUNTS });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,17 +54,19 @@ export default function AdminBorrowRequests() {
   const [adminCancel, setAdminCancel] = useState(null); // { id, requesterName, equipmentName }
   const [adminCancelReason, setAdminCancelReason] = useState("");
   const [adminCancelError, setAdminCancelError] = useState("");
+  const { status, due } = filter;
   // A pending request whose start date is before today (Cambodia day from the server) can only be rejected.
   const startPassed = (request) => request.status === "pending" && request.borrowDate < (data.today ?? todayISO());
   // An admin who was promoted from student may see their own requests; another admin has to approve those.
   const ownRequest = (request) => data.viewerId !== undefined && request.userId === data.viewerId;
   const canApprove = (request) => !startPassed(request) && !ownRequest(request);
 
-  const load = useCallback(async (nextStatus) => {
+  const load = useCallback(async (nextFilter) => {
     setLoading(true);
     setError("");
     try {
-      setData(await listAdminBorrowRequests(nextStatus));
+      const requested = requestFilter(nextFilter);
+      setData(await listAdminBorrowRequests(requested.status, requested.due));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -53,8 +75,8 @@ export default function AdminBorrowRequests() {
   }, []);
 
   useEffect(() => {
-    load(status);
-  }, [load, status]);
+    load(filter);
+  }, [load, filter]);
 
   const closeReview = () => {
     if (busy) return;
@@ -84,7 +106,7 @@ export default function AdminBorrowRequests() {
       setReview(null);
       setStage("review");
       setReason("");
-      await load(status);
+      await load(filter);
     } catch (err) {
       setToast({ type: "error", message: err.message });
     } finally {
@@ -98,7 +120,7 @@ export default function AdminBorrowRequests() {
     try {
       await returnBorrowRequest(request.id);
       setToast({ type: "success", message: "Equipment return recorded." });
-      await load(status);
+      await load(filter);
     } catch (err) {
       setToast({ type: "error", message: err.message });
     } finally {
@@ -107,6 +129,13 @@ export default function AdminBorrowRequests() {
   };
 
   const pending = data.counts.pending ?? 0;
+  const countFor = (key) => data.counts[key] ?? 0;
+  const chooseFilter = (key) => {
+    const next = { status: key, due: key === "dueToday" ? "today" : "" };
+    setFilter(next);
+    writeFilter(next);
+    closeReview();
+  };
 
   return (
     <DashboardLayout active="requests">
@@ -129,9 +158,11 @@ export default function AdminBorrowRequests() {
             <div>
               <h2 id="borrow-requests-title">Requests</h2>
               <p>
-                {status === "cancelled"
-                  ? "Cancelled requests with reason (when provided)."
-                  : "Approve or reject equipment loans submitted by students and faculty."}
+                {status === "dueToday"
+                  ? "Approved loans whose return date is today."
+                  : status === "cancelled"
+                    ? "Cancelled requests with reason (when provided)."
+                    : "Approve or reject equipment loans submitted by students and faculty."}
               </p>
             </div>
             <div className="dash-request-filters" role="group" aria-label="Filter requests by status">
@@ -141,13 +172,10 @@ export default function AdminBorrowRequests() {
                   type="button"
                   className={`dash-filter-pill${status === key ? " is-active" : ""}`}
                   aria-pressed={status === key}
-                  onClick={() => {
-                    setStatus(key);
-                    closeReview();
-                  }}
+                  onClick={() => chooseFilter(key)}
                 >
                   {label}
-                  <span>{data.counts[key] ?? 0}</span>
+                  <span>{countFor(key)}</span>
                 </button>
               ))}
             </div>
@@ -158,14 +186,14 @@ export default function AdminBorrowRequests() {
           {!loading && error && (
             <div className="dash-empty">
               <ErrorText>{error}</ErrorText>
-              <button type="button" className="dash-clear-btn" onClick={() => load(status)}>
+              <button type="button" className="dash-clear-btn" onClick={() => load(filter)}>
                 Try again
               </button>
             </div>
           )}
 
           {!loading && !error && data.requests.length === 0 && (
-            <p className="dash-empty">No {status} requests.</p>
+            <p className="dash-empty">{status === "dueToday" ? "No approved loans are due today." : `No ${status} requests.`}</p>
           )}
 
           {!loading && !error && data.requests.length > 0 && (
@@ -415,7 +443,7 @@ export default function AdminBorrowRequests() {
                     setToast({ type: "success", message: "Request cancelled." });
                     setAdminCancel(null);
                     setAdminCancelReason("");
-                    await load(status);
+                    await load(filter);
                   } catch (err) {
                     setToast({ type: "error", message: err.message });
                   } finally {
