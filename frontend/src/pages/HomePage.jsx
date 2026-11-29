@@ -153,10 +153,12 @@ export default function HomePage() {
                       <strong>{item.assetId}</strong>
                     </div>
 
-                    <div>
-                      <small>LOCATION</small>
-                      <strong>{item.location}</strong>
-                    </div>
+                    {item.location ? (
+                      <div>
+                        <small>LOCATION</small>
+                        <strong>{item.location}</strong>
+                      </div>
+                    ) : null}
                   </div>
 
                   {item.available ? (
