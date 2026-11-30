@@ -208,7 +208,7 @@ test("a 3000-row export is complete, in order, spreadsheet-safe and fast", async
 
   const rows = parseCsv(text.slice(1));
   assert.equal(rows.length, 3001);
-  assert.ok(rows.every((row) => row.length === 9));
+  assert.ok(rows.every((row) => row.length === 10));
   const ids = rows.slice(1).map((row) => Number(row[0]));
   assert.ok(ids.every((id, i) => i === 0 || id < ids[i - 1]));
   assert.deepEqual(ids, await listedIds("status=all"));
