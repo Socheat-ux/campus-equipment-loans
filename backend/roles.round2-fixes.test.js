@@ -70,7 +70,10 @@ test("home page shows 'Administrator' / 'Faculty' / 'Student', never the raw rol
     const header = [...walk(home.default())].find((n) => typeof n.type === "function" && n.props?.active === "catalog");
     assert.ok(header, "the home page uses the shared student header");
     const headerTree = [...walk(header.type(header.props))];
-    const small = headerTree.find((n) => n.type === "small");
+    const profile = headerTree.find((n) => typeof n.type === "function" && n.props?.user && n.props?.onLogout);
+    assert.ok(profile, "the header uses the shared profile menu");
+    const profileTree = [...walk(profile.type(profile.props))];
+    const small = profileTree.find((n) => n.type === "small");
     assert.equal(small.props.children, shown);
     assert.equal(headerTree.some((n) => n.type === "NotificationBell"), role !== "admin", `bell for ${role}`);
   }
