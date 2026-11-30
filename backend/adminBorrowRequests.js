@@ -157,6 +157,14 @@ const CSV_COLUMNS = [
   }],
 ];
 
+// The borrower's notice after a return inspection. The demo seed writes the same text.
+export function returnNotice(itemName, condition) {
+  if (condition === "GOOD") return `Equipment returned: ${itemName}.`;
+  return condition === "MISSING_ACCESSORIES"
+    ? "Your equipment return has been recorded. Further inspection is required."
+    : "Your equipment return has been recorded. The equipment requires maintenance.";
+}
+
 export function adminBorrowRequestsRouter(db) {
   const router = Router();
 
@@ -337,15 +345,10 @@ export function adminBorrowRequestsRouter(db) {
           await tx.prepare("UPDATE equipment SET status = ?, available = 0, updated_at = ? WHERE id = ?")
             .run(equipmentStatus, returnedAt, current.equipment_id);
         }
-        const message = lockedInspection.value.condition === "GOOD"
-          ? `Equipment returned: ${request.equipment_name}.`
-          : lockedInspection.value.condition === "MISSING_ACCESSORIES"
-            ? "Your equipment return has been recorded. Further inspection is required."
-            : "Your equipment return has been recorded. The equipment requires maintenance.";
         await notify(tx, {
           userId: current.user_id,
           type: "request_returned",
-          message,
+          message: returnNotice(request.equipment_name, lockedInspection.value.condition),
           requestId: id,
         });
       });

@@ -88,6 +88,11 @@ test("the seeded notices use exactly the texts the routes write, for every kind 
   assert.equal(reject.status, 200, reject.text);
   const back = await call("POST", `/api/admin/borrow-requests/${await idOf("chea.vanna@student.cadt.edu.kh", "JBL Charge 5 Speaker", "approved")}/return`, admin, {});
   assert.equal(back.status, 200, back.text);
+  // The seed also has damaged and missing-accessory returns, whose notices read differently (SCRUM-26).
+  const damaged = await call("POST", `/api/admin/borrow-requests/${await idOf("sok.dara@student.cadt.edu.kh", "Dell Latitude 5440 Laptop", "approved")}/return`, admin, { condition: "DAMAGED", accessoriesReturned: [] });
+  assert.equal(damaged.status, 200, damaged.text);
+  const partial = await call("POST", `/api/admin/borrow-requests/${await idOf("noun.sovann@student.cadt.edu.kh", "Arduino Uno Starter Kit", "approved")}/return`, admin, { condition: "MISSING_ACCESSORIES", accessoriesReturned: ["Jumper wire set"] });
+  assert.equal(partial.status, 200, partial.text);
   const adminCancel = await call("POST", `/api/admin/borrow-requests/${await idOf("ly.sreymom@student.cadt.edu.kh", "Dell Latitude 5440 Laptop", "approved")}/cancel`, admin, { reason: "Wording check reason" });
   assert.equal(adminCancel.status, 200, adminCancel.text);
   const own = await call("POST", `/api/borrow-requests/${await idOf("sok.dara@student.cadt.edu.kh", "Epson EB-X49 Projector", "pending")}/cancel`, dara, {});
@@ -147,7 +152,7 @@ test("every state is there with the app's seven-day span, on a leap day and a mo
     assert.ok(approved.filter((r) => r.return_date < today).length >= 2, "at least two overdue");
     assert.ok(approved.some((r) => r.borrow_date <= today && r.return_date > addDaysISO(today, 1)), "on loan, not due soon");
     assert.ok(approved.every((r) => r.borrow_date <= today), "every loan has started");
-    assert.equal(on("returned").length, 3);
+    assert.equal(on("returned").length, 4); // one per inspection condition
     assert.equal(on("pending").filter((r) => r.borrow_date === today).length, 1, "exactly one pending request starts today");
     assert.ok(on("pending").every((r) => r.borrow_date >= today && r.created_at.slice(0, 10) <= addDaysISO(today, -2)), "pending ones were asked at least two days ago");
     const cancelled = on("cancelled");
