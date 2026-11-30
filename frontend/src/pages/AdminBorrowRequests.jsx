@@ -287,17 +287,9 @@ export default function AdminBorrowRequests() {
                             </div>
                           ) : request.status === "approved" ? (
                             <div className="dash-request-actions">
-<<<<<<< HEAD
                               <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => markReturned(request)}>
                                 Record return
                               </button>
-=======
-                              {request.status === "approved" && (
-                                <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => openReturn(request)}>
-                                  Process Return
-                                </button>
-                              )}
->>>>>>> 02d8cb9b5cfdc26112e3e9290d4fab5e775020d7
                               <button
                                 type="button"
                                 className="dash-reject-btn"
