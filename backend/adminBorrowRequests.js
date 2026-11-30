@@ -150,7 +150,11 @@ const CSV_COLUMNS = [
   ["Returned date", (r) => phnomPenhDateTime(r.returnedAt)],
   ["Status", (r) => r.status],
   // From the return inspection (SCRUM-26); empty for loans that are not back yet.
-  ["Condition", (r) => (r.returnRecord ? CONDITION_LABELS[r.returnRecord.condition] ?? r.returnRecord.condition : "")],
+  ["Condition", (r) => {
+    const code = r.returnRecord?.condition;
+    if (!code) return "";
+    return Object.hasOwn(CONDITION_LABELS, code) ? CONDITION_LABELS[code] : code; // own keys only, so "constructor" stays text
+  }],
 ];
 
 export function adminBorrowRequestsRouter(db) {
