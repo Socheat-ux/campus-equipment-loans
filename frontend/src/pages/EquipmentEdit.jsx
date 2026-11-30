@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { AuthShell, Field, SelectField, ErrorText, SuccessText } from "../auth/AuthUI.jsx";
 import { getEquipment, updateEquipment } from "../equipment/api.js";
-import { EQUIPMENT_CATEGORIES, equipmentInput } from "../../../shared/rules.js";
+import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS, EQUIPMENT_STATUSES, equipmentInput } from "../../../shared/rules.js";
 
 export default function EquipmentEdit({ preview = false }) {
   const { id } = useParams();
@@ -11,6 +11,8 @@ export default function EquipmentEdit({ preview = false }) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [accessories, setAccessories] = useState("");
+  const [status, setStatus] = useState("AVAILABLE");
   const [onLoan, setOnLoan] = useState(0);
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
@@ -24,6 +26,7 @@ export default function EquipmentEdit({ preview = false }) {
       setName("Dell XPS 13 laptop");
       setCategory("Laptop");
       setQuantity("5");
+      setAccessories("");
       setLoaded(true);
       return;
     }
@@ -34,6 +37,8 @@ export default function EquipmentEdit({ preview = false }) {
         setName(item.name);
         setCategory(item.category);
         setQuantity(String(item.quantity));
+        setAccessories((item.accessories ?? []).join("\n"));
+        setStatus(item.status ?? "AVAILABLE");
         setOnLoan(item.quantity - item.available);
         setLoaded(true);
       })
@@ -54,7 +59,7 @@ export default function EquipmentEdit({ preview = false }) {
     });
 
     if (preview) {
-      const check = equipmentInput({ name, category, quantity });
+      const check = equipmentInput({ name, category, quantity, accessories: accessories.split("\n"), status });
       setFields(check.fields);
       if (Object.keys(check.fields).length) return setError("Please fix the fields below.");
       setSuccess(true);
@@ -63,7 +68,13 @@ export default function EquipmentEdit({ preview = false }) {
 
     setBusy(true);
     try {
-      const item = await updateEquipment(id, { name, category, quantity });
+      const check = equipmentInput({ name, category, quantity, accessories: accessories.split("\n"), status });
+      setFields(check.fields);
+      if (Object.keys(check.fields).length) {
+        setError("Please fix the fields below.");
+        return;
+      }
+      const item = await updateEquipment(id, check.value);
       setName(item.name);
       setQuantity(String(item.quantity));
       setOnLoan(item.quantity - item.available);
@@ -140,6 +151,23 @@ export default function EquipmentEdit({ preview = false }) {
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
         />
+        <div className="field">
+          <label htmlFor="equipment-accessories">Included accessories</label>
+          <textarea id="equipment-accessories" value={accessories} onChange={(event) => setAccessories(event.target.value)} rows={4} placeholder="Enter one accessory per line" />
+          <small className="hint">These become the return inspection checklist.</small>
+          {fields.accessories && <small className="field-error">{fields.accessories}</small>}
+        </div>
+        <SelectField
+          label="Equipment status"
+          name="status"
+          errorId={shown}
+          error={fields.status}
+          hint="Mark as Available only after inspection or repair is complete."
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          {EQUIPMENT_STATUSES.map((value) => <option key={value} value={value}>{EQUIPMENT_STATUS_LABELS[value]}</option>)}
+        </SelectField>
         <ErrorText id={errorId}>{error}</ErrorText>
         <SuccessText>{success && "Changes saved."}</SuccessText>
         <button className="btn-primary" type="submit" disabled={busy}>

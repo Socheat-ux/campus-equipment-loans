@@ -14,10 +14,13 @@
     "start": "node --env-file-if-exists=.env backend/index.js",
     "test": "node --test backend/*.test.js",
     "seed:test": "node --env-file-if-exists=.env backend/seed-dev.js",
+    "seed:demo": "node --env-file-if-exists=.env backend/seed-demo.js",
     "copy-db": "node --env-file-if-exists=.env backend/copy-sqlite.js"
   },
   "dependencies": {
     "express": "^5.3.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

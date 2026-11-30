@@ -831,6 +831,15 @@ a.btn-primary { display: grid; place-items: center; text-decoration: none; }
   line-height: 1.4;
   color: #52627a;
 }
+.request-return-details {
+  display: grid;
+  gap: 3px;
+  margin-top: 7px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: #f4f7fb;
+}
+.request-return-details small { overflow-wrap: anywhere; }
 .status-badge {
   display: inline-block;
   padding: 5px 10px;

@@ -1,5 +1,7 @@
 import { isPostgresUrl, openDb } from "./db.js";
 import { createApp } from "./app.js";
+import { createMailer } from "./email/mailer.js";
+import { startReminderJob } from "./jobs/reminderJob.js";
 
 const databaseUrl = (process.env.DATABASE_URL ?? "").trim();
 if (process.env.NODE_ENV !== "production") {
@@ -13,4 +15,6 @@ if (databaseUrl ? !isPostgresUrl(databaseUrl) : process.env.NODE_ENV === "produc
 }
 const port = Number(process.env.PORT) || 3000;
 const db = await openDb(databaseUrl || process.env.PGDATA_DIR || "data/pgdata");
+const mailer = createMailer();
+startReminderJob(db, { mailer });
 createApp(db).listen(port, () => console.log(`Campus Equipment Loans on http://localhost:${port}`));

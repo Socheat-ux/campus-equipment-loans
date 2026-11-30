@@ -21,13 +21,13 @@ async function request(path, { method = "GET", body } = {}) {
   return data;
 }
 
-export const listAdminBorrowRequests = (status) =>
-  request(`/?status=${encodeURIComponent(status)}`).then((data) => data);
+export const listAdminBorrowRequests = (status, due) =>
+  request(`/?status=${encodeURIComponent(status)}${due ? `&due=${encodeURIComponent(due)}` : ""}`).then((data) => data);
 export const approveBorrowRequest = (id) =>
   request(`/${encodeURIComponent(id)}/approve`, { method: "POST", body: {} }).then((data) => data.request);
 export const rejectBorrowRequest = (id, reason) =>
   request(`/${encodeURIComponent(id)}/reject`, { method: "POST", body: { reason } }).then((data) => data.request);
-export const returnBorrowRequest = (id) =>
-  request(`/${encodeURIComponent(id)}/return`, { method: "POST", body: {} }).then((data) => data.request);
+export const returnBorrowRequest = (id, inspection) =>
+  request(`/${encodeURIComponent(id)}/return`, { method: "POST", body: inspection }).then((data) => data.request);
 export const cancelBorrowRequestAdmin = (id, reason) =>
   request(`/${encodeURIComponent(id)}/cancel`, { method: "POST", body: reason ? { reason } : {} }).then((data) => data.request);

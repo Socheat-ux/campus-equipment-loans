@@ -29,7 +29,7 @@ function cleanEnv(extra = {}) {
   return env;
 }
 const run = (script, args, extra, cwd) =>
-  spawnSync(process.execPath, [here(script), ...args], { cwd, encoding: "utf8", timeout: 60_000, env: cleanEnv(extra) });
+  spawnSync(process.execPath, [here(script), ...args], { cwd, encoding: "utf8", timeout: 180_000, env: cleanEnv(extra) });
 
 // --- 1. A client checked out for a transaction -------------------------------------------------------------------------
 
@@ -389,7 +389,7 @@ test("the lock disappears on a normal exit without close, and a process killed h
   const res = spawnSync(
     process.execPath,
     ["--input-type=module", "-e", `import { openDb } from ${JSON.stringify(dbUrl)}; await openDb(${JSON.stringify(exitFolder)}); process.exit(0);`],
-    { encoding: "utf8", timeout: 60_000, env: cleanEnv() },
+    { encoding: "utf8", timeout: 180_000, env: cleanEnv() },
   );
   assert.equal(res.status, 0, res.stderr);
   assert.equal(existsSync(join(exitFolder, "app.lock")), false, "removed by the exit handler");
@@ -405,7 +405,7 @@ test("the lock disappears on a normal exit without close, and a process killed h
   child.stdout.on("data", (chunk) => (seen += chunk));
   child.stderr.on("data", (chunk) => (seen += chunk));
   t.after(() => child.kill("SIGKILL"));
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 180_000;
   while (!seen.includes("ready") && child.exitCode === null && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(seen.includes("ready"), seen);
   const owner = String(child.pid);

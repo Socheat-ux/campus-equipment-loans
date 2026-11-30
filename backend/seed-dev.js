@@ -16,11 +16,11 @@ export const TEST_ACCOUNTS = [
 
 // A few items so the catalogue is not empty on a fresh database. One has quantity 0 to show "out of stock".
 export const SAMPLE_EQUIPMENT = [
-  { name: "Dell Latitude 5440 Laptop", category: "Laptop", quantity: 5 },
-  { name: "Epson EB-X49 Projector", category: "Projector", quantity: 2 },
-  { name: "Canon EOS 250D Camera", category: "Camera", quantity: 1 },
-  { name: "Rode Wireless GO II Microphone", category: "Audio", quantity: 0 },
-  { name: "Arduino Uno Starter Kit", category: "Lab", quantity: 8 },
+  { name: "Dell Latitude 5440 Laptop", category: "Laptop", quantity: 5, location: "A001" },
+  { name: "Epson EB-X49 Projector", category: "Projector", quantity: 2, location: "A005" },
+  { name: "Canon EOS 250D Camera", category: "Camera", quantity: 1, location: "A001" },
+  { name: "Rode Wireless GO II Microphone", category: "Audio", quantity: 0, location: "A005" },
+  { name: "Arduino Uno Starter Kit", category: "Lab", quantity: 8, location: "A001" },
 ];
 
 export const SAMPLE_NOTIFICATIONS = [
@@ -36,9 +36,11 @@ export const SAMPLE_NOTIFICATIONS = [
 // Sample equipment is only added to an empty catalogue, so real items are never duplicated.
 export async function seedTestAccounts(db) {
   if ((await db.prepare("SELECT COUNT(*)::int AS n FROM equipment").get()).n === 0) {
-    const insert = db.prepare("INSERT INTO equipment (name, category, quantity) VALUES (?, ?, ?)");
-    for (const { name, category, quantity } of SAMPLE_EQUIPMENT) await insert.run(name, category, quantity);
+    const insert = db.prepare("INSERT INTO equipment (name, category, quantity, location) VALUES (?, ?, ?, ?)");
+    for (const { name, category, quantity, location } of SAMPLE_EQUIPMENT) await insert.run(name, category, quantity, location);
   }
+  const locate = db.prepare("UPDATE equipment SET location = ? WHERE name = ? AND location = 'Main store'");
+  for (const { name, location } of SAMPLE_EQUIPMENT) await locate.run(location, name);
   const upsert = db.prepare(
     `INSERT INTO users (email, full_name, role, password_hash) VALUES (?, ?, ?, ?)
      ON CONFLICT(email) DO UPDATE SET role = excluded.role, password_hash = excluded.password_hash`,

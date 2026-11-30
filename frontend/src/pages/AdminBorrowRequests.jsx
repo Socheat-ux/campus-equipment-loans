@@ -3,7 +3,7 @@ import DashboardLayout from "../layouts/DashboardLayout.jsx";
 import Toast from "../components/equipment/Toast.jsx";
 import { ErrorText } from "../auth/AuthUI.jsx";
 import { formatDate } from "../equipment/cards.js";
-import { REJECTION_REASON_MAX, todayISO } from "../../../shared/rules.js";
+import { CONDITION_LABELS, EQUIPMENT_STATUS_LABELS, RETURN_CONDITIONS, REJECTION_REASON_MAX, todayISO } from "../../../shared/rules.js";
 import {
   approveBorrowRequest,
   cancelBorrowRequestAdmin,
@@ -15,14 +15,35 @@ import {
 const FILTERS = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
+  { key: "dueToday", label: "Due today" },
+  { key: "returned", label: "Returned" },
   { key: "rejected", label: "Rejected" },
   { key: "cancelled", label: "Cancelled" },
 ];
 
-const EMPTY_COUNTS = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+const EMPTY_COUNTS = { pending: 0, approved: 0, returned: 0, rejected: 0, cancelled: 0 };
+
+// Links from the overview arrive as a query string, so the list can open with the matching filter already applied.
+const readFilter = () => {
+  const params = new URLSearchParams(globalThis.location?.search ?? "");
+  const requested = params.get("status");
+  const status = FILTERS.some(({ key }) => key === requested) ? requested : "pending";
+  return { status, due: params.get("due") === "today" ? "today" : "" };
+};
+
+const writeFilter = ({ status, due }) => {
+  if (!globalThis.history?.replaceState) return;
+  const url = new URL(globalThis.location?.href ?? "http://localhost/admin/requests");
+  url.searchParams.set("status", status);
+  if (due) url.searchParams.set("due", due);
+  else url.searchParams.delete("due");
+  globalThis.history.replaceState(null, "", `${url.pathname}${url.search}`);
+};
+
+const requestFilter = ({ status, due }) => ({ status: due === "today" ? "approved" : status, due });
 
 export default function AdminBorrowRequests() {
-  const [status, setStatus] = useState("pending");
+  const [filter, setFilter] = useState(readFilter);
   const [data, setData] = useState({ requests: [], counts: EMPTY_COUNTS });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,17 +55,24 @@ export default function AdminBorrowRequests() {
   const [adminCancel, setAdminCancel] = useState(null); // { id, requesterName, equipmentName }
   const [adminCancelReason, setAdminCancelReason] = useState("");
   const [adminCancelError, setAdminCancelError] = useState("");
+  const [returning, setReturning] = useState(null);
+  const [returnCondition, setReturnCondition] = useState("GOOD");
+  const [returnedAccessories, setReturnedAccessories] = useState([]);
+  const [returnNotes, setReturnNotes] = useState("");
+  const [returnError, setReturnError] = useState("");
+  const { status, due } = filter;
   // A pending request whose start date is before today (Cambodia day from the server) can only be rejected.
   const startPassed = (request) => request.status === "pending" && request.borrowDate < (data.today ?? todayISO());
   // An admin who was promoted from student may see their own requests; another admin has to approve those.
   const ownRequest = (request) => data.viewerId !== undefined && request.userId === data.viewerId;
   const canApprove = (request) => !startPassed(request) && !ownRequest(request);
 
-  const load = useCallback(async (nextStatus) => {
+  const load = useCallback(async (nextFilter) => {
     setLoading(true);
     setError("");
     try {
-      setData(await listAdminBorrowRequests(nextStatus));
+      const requested = requestFilter(nextFilter);
+      setData(await listAdminBorrowRequests(requested.status, requested.due));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -53,8 +81,8 @@ export default function AdminBorrowRequests() {
   }, []);
 
   useEffect(() => {
-    load(status);
-  }, [load, status]);
+    load(filter);
+  }, [load, filter]);
 
   const closeReview = () => {
     if (busy) return;
@@ -84,7 +112,7 @@ export default function AdminBorrowRequests() {
       setReview(null);
       setStage("review");
       setReason("");
-      await load(status);
+      await load(filter);
     } catch (err) {
       setToast({ type: "error", message: err.message });
     } finally {
@@ -92,21 +120,53 @@ export default function AdminBorrowRequests() {
     }
   };
 
-  const markReturned = async (request) => {
+  const openReturn = (request) => {
+    setReturning(request);
+    setReturnCondition("GOOD");
+    setReturnedAccessories(request.accessories ?? []);
+    setReturnNotes("");
+    setReturnError("");
+  };
+
+  const closeReturn = () => {
     if (busy) return;
+    setReturning(null);
+    setReturnError("");
+  };
+
+  const markReturned = async () => {
+    if (!returning || busy) return;
+    const missing = (returning.accessories ?? []).filter((item) => !returnedAccessories.includes(item));
+    if (returnCondition === "MISSING_ACCESSORIES" && missing.length === 0) {
+      setReturnError("Mark at least one accessory as missing for this condition.");
+      return;
+    }
     setBusy(true);
     try {
-      await returnBorrowRequest(request.id);
-      setToast({ type: "success", message: "Equipment return recorded." });
-      await load(status);
+      await returnBorrowRequest(returning.id, {
+        condition: returnCondition,
+        accessoriesReturned: returnedAccessories,
+        notes: returnNotes,
+      });
+      setReturning(null);
+      const equipmentStatus = returnCondition === "GOOD" ? "AVAILABLE" : returnCondition === "MISSING_ACCESSORIES" ? "INSPECTION_REQUIRED" : "MAINTENANCE";
+      setToast({ type: "success", message: `Return recorded. Equipment status: ${EQUIPMENT_STATUS_LABELS[equipmentStatus]}.` });
+      await load(filter);
     } catch (err) {
-      setToast({ type: "error", message: err.message });
+      setReturnError(err.message);
     } finally {
       setBusy(false);
     }
   };
 
   const pending = data.counts.pending ?? 0;
+  const countFor = (key) => data.counts[key] ?? 0;
+  const chooseFilter = (key) => {
+    const next = { status: key, due: key === "dueToday" ? "today" : "" };
+    setFilter(next);
+    writeFilter(next);
+    closeReview();
+  };
 
   return (
     <DashboardLayout active="requests">
@@ -129,9 +189,13 @@ export default function AdminBorrowRequests() {
             <div>
               <h2 id="borrow-requests-title">Requests</h2>
               <p>
-                {status === "cancelled"
-                  ? "Cancelled requests with reason (when provided)."
-                  : "Approve or reject equipment loans submitted by students and faculty."}
+                {status === "dueToday"
+                  ? "Approved loans whose return date is today."
+                  : status === "returned"
+                    ? "Completed equipment returns and their inspection results."
+                  : status === "cancelled"
+                    ? "Cancelled requests with reason (when provided)."
+                    : "Approve or reject equipment loans submitted by students and faculty."}
               </p>
             </div>
             <div className="dash-request-filters" role="group" aria-label="Filter requests by status">
@@ -141,13 +205,10 @@ export default function AdminBorrowRequests() {
                   type="button"
                   className={`dash-filter-pill${status === key ? " is-active" : ""}`}
                   aria-pressed={status === key}
-                  onClick={() => {
-                    setStatus(key);
-                    closeReview();
-                  }}
+                  onClick={() => chooseFilter(key)}
                 >
                   {label}
-                  <span>{data.counts[key] ?? 0}</span>
+                  <span>{countFor(key)}</span>
                 </button>
               ))}
             </div>
@@ -158,14 +219,14 @@ export default function AdminBorrowRequests() {
           {!loading && error && (
             <div className="dash-empty">
               <ErrorText>{error}</ErrorText>
-              <button type="button" className="dash-clear-btn" onClick={() => load(status)}>
+              <button type="button" className="dash-clear-btn" onClick={() => load(filter)}>
                 Try again
               </button>
             </div>
           )}
 
           {!loading && !error && data.requests.length === 0 && (
-            <p className="dash-empty">No {status} requests.</p>
+            <p className="dash-empty">{status === "dueToday" ? "No approved loans are due today." : `No ${status} requests.`}</p>
           )}
 
           {!loading && !error && data.requests.length > 0 && (
@@ -197,6 +258,8 @@ export default function AdminBorrowRequests() {
                       <td>
                         <strong>{request.equipmentName}</strong>
                         <small>{request.equipmentAssetId}</small>
+                        {request.returnRecord && <small>{CONDITION_LABELS[request.returnRecord.condition]} · {EQUIPMENT_STATUS_LABELS[request.returnRecord.equipmentStatus]}</small>}
+                        {request.returnRecord?.accessoriesMissing?.length > 0 && <small>Missing: {request.returnRecord.accessoriesMissing.join(", ")}</small>}
                       </td>
                       <td>{formatDate(request.borrowDate)}</td>
                       {status === "cancelled" ? (
@@ -224,9 +287,17 @@ export default function AdminBorrowRequests() {
                             </div>
                           ) : request.status === "approved" ? (
                             <div className="dash-request-actions">
+<<<<<<< HEAD
                               <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => markReturned(request)}>
                                 Record return
                               </button>
+=======
+                              {request.status === "approved" && (
+                                <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => openReturn(request)}>
+                                  Process Return
+                                </button>
+                              )}
+>>>>>>> 02d8cb9b5cfdc26112e3e9290d4fab5e775020d7
                               <button
                                 type="button"
                                 className="dash-reject-btn"
@@ -338,6 +409,68 @@ export default function AdminBorrowRequests() {
         </div>
       )}
 
+      {returning && (
+        <div className="dash-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && closeReturn()}>
+          <section className="dash-review-dialog dash-return-dialog" role="dialog" aria-modal="true" aria-labelledby="return-title">
+            <div className="dash-drawer-head">
+              <div>
+                <h2 id="return-title">Inspect and process return</h2>
+                <p>{returning.requesterName} · {returning.equipmentName}</p>
+              </div>
+              <button type="button" className="dash-drawer-close" aria-label="Close return inspection" disabled={busy} onClick={closeReturn}>×</button>
+            </div>
+            <div className="dash-drawer-body">
+              <dl className="dash-review-details">
+                <div><dt>Borrower</dt><dd>{returning.requesterName}</dd></div>
+                <div><dt>Equipment</dt><dd>{returning.equipmentName} ({returning.equipmentAssetId})</dd></div>
+                <div><dt>Borrowed</dt><dd>{formatDate(returning.borrowDate)}</dd></div>
+                <div><dt>Expected return</dt><dd>{formatDate(returning.returnDate)}</dd></div>
+              </dl>
+              <div className="field dash-reason-field">
+                <label htmlFor="return-condition">Equipment condition</label>
+                <select id="return-condition" className="return-select" value={returnCondition} onChange={(event) => setReturnCondition(event.target.value)}>
+                  {RETURN_CONDITIONS.map((value) => <option key={value} value={value}>{CONDITION_LABELS[value]}</option>)}
+                </select>
+              </div>
+              <fieldset className="return-accessories">
+                <legend>Accessories returned</legend>
+                {returning.accessories?.length ? returning.accessories.map((accessory) => (
+                  <label key={accessory}>
+                    <input
+                      type="checkbox"
+                      checked={returnedAccessories.includes(accessory)}
+                      onChange={(event) => setReturnedAccessories((current) => event.target.checked
+                        ? [...current, accessory]
+                        : current.filter((value) => value !== accessory))}
+                    />
+                    {accessory}
+                  </label>
+                )) : <p className="dash-review-note">No accessories are recorded for this equipment.</p>}
+              </fieldset>
+              <div className="field dash-reason-field">
+                <label htmlFor="return-notes">Inspection notes</label>
+                <textarea id="return-notes" value={returnNotes} maxLength={1000} rows={4} onChange={(event) => setReturnNotes(event.target.value)} placeholder="Enter damage, missing items, or inspection notes" />
+                <small className="hint">Up to 1,000 characters.</small>
+              </div>
+              <p className="dash-review-note">
+                Confirmation: {CONDITION_LABELS[returnCondition]}; {returning.accessories?.length
+                  ? `${returnedAccessories.length} of ${returning.accessories.length} accessories returned.`
+                  : "no accessories are listed."} Equipment will be {EQUIPMENT_STATUS_LABELS[
+                    returnCondition === "GOOD" ? "AVAILABLE" : returnCondition === "MISSING_ACCESSORIES" ? "INSPECTION_REQUIRED" : "MAINTENANCE"
+                  ].toLowerCase()}.
+              </p>
+              {returnError && <ErrorText>{returnError}</ErrorText>}
+            </div>
+            <div className="dash-drawer-foot">
+              <button type="button" className="btn-outline" disabled={busy} onClick={closeReturn}>Cancel</button>
+              <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={markReturned}>
+                {busy ? "Saving return..." : "Confirm Return"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {adminCancel && (
         <div
           className="dash-dialog-backdrop"
@@ -415,7 +548,7 @@ export default function AdminBorrowRequests() {
                     setToast({ type: "success", message: "Request cancelled." });
                     setAdminCancel(null);
                     setAdminCancelReason("");
-                    await load(status);
+                    await load(filter);
                   } catch (err) {
                     setToast({ type: "error", message: err.message });
                   } finally {

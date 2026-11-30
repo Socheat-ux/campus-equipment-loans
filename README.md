@@ -10,22 +10,25 @@ A web system for borrowing and returning CADT equipment. Students and faculty si
 
 ## Run it
 
-You need Node 22.16 or newer. From the repo root, the first time:
+You need Node 22.16 or newer and npm, which comes with Node. Check with `node --version`. No database to install: without a `DATABASE_URL` the app keeps its data in a local folder (`data/pgdata`).
 
-```
-npm install
-cp .env.example .env    # optional, the defaults work locally
-npm run seed:test       # test accounts and a few sample items
-npm run dev:all         # API on http://localhost:3000 and app on http://localhost:5173
-```
+Run every command from the repo root, in this order, the first time:
 
-Open http://localhost:5173 and sign in with a test account. `npm run dev:all` stops both servers on Ctrl+C. To run them in separate terminals instead, use `npm run dev:server` and `npm run dev`.
+1. `npm install`
+2. Optional: copy `.env.example` to `.env` (`cp .env.example .env` in Git Bash, `copy .env.example .env` in PowerShell or cmd). The defaults already work locally. Leave `DATABASE_URL` unset: if it is set, the app reads and writes that database instead of the local folder.
+3. `npm run seed:test` creates the test accounts and a few sample items.
+4. `npm run dev:all` starts the API on http://localhost:3000 and the app on http://localhost:5173.
+5. Open http://localhost:5173 and sign in as `test.admin@cadt.edu.kh` with the password `testpass123`. The student and faculty accounts are listed below.
 
-Run the tests with `npm test`. For a single-process build, run `npm run build` and then `npm start`.
+The API prints a "WARNING: NODE_ENV is not production" line when it starts. That is expected on your own machine. Ctrl+C stops both servers. To run them in two terminals instead, use `npm run dev:server` and `npm run dev`. Running only `npm run dev` shows the page, but sign in and every other request fail and the terminal prints `ECONNREFUSED`, because the API is not running.
 
-`npm run seed:test` creates one account per role in the local database (`PGDATA_DIR`, default `data/pgdata`; the script reads `.env` too), all with the password `testpass123`: `test.student@student.cadt.edu.kh` (student), `test.faculty@cadt.edu.kh` (faculty) and `test.admin@cadt.edu.kh` (administrator). Running it again resets them. The local folder belongs to one process at a time: stop `npm run dev:server` before `npm run seed:test`, `npm run copy-db` or the promote command below, or they stop with a message that the folder is in use. It adds sample equipment only when the catalogue is empty and creates one marked overdue loan for the admin demo. It refuses to run when `NODE_ENV=production` or when `DATABASE_URL` is set, because the password is public. To seed a remote database on purpose, run `npm run seed:test -- --remote`.
+Run the tests with `npm test`. It takes a few minutes. For a single-process build, run `npm run build` and then `npm start`, which serves the app and the API on port 3000.
 
-Settings are environment variables, listed in `.env.example`: `PORT`, `NODE_ENV`, `DATABASE_URL`, `DATABASE_CA`, `PGDATA_DIR` and `TRUST_PROXY`. `dev:server`, `dev:all`, `start` and `seed:test` read a `.env` file when there is one; variables already set in the shell or on the host win. Use `NODE_ENV=development` for local work (as in `.env.example`) and `NODE_ENV=production` on the deployed server, where it marks the session cookie Secure and stops `seed:test`. `npm run build` ignores `.env` and the shell NODE_ENV, so the site is always built with production React. On a host that sets `NODE_ENV=production` before installing, npm skips devDependencies (vite is one), so install with `npm ci --include=dev` before `npm run build`. Set `TRUST_PROXY=1` only behind a proxy you control.
+`npm run seed:test` creates one account per role in the local database (`PGDATA_DIR`, default `data/pgdata`; the script reads `.env` too), all with the password `testpass123`: `test.student@student.cadt.edu.kh` (student), `test.faculty@cadt.edu.kh` (faculty) and `test.admin@cadt.edu.kh` (administrator). Running it again resets them. The local folder belongs to one process at a time: stop `npm run dev:server` before `npm run seed:test`, `npm run seed:demo`, `npm run copy-db` or the promote command below, or they stop with a message that the folder is in use. It adds sample equipment only when the catalogue is empty and creates one marked overdue loan for the admin demo. It refuses to run when `NODE_ENV=production` or when `DATABASE_URL` is set, because the password is public. To seed a remote database on purpose, run `npm run seed:test -- --remote`.
+
+`npm run seed:demo` loads the demo data for screenshots and the presentation: two administrators, two faculty, five students, ten items and requests in every state (pending, on loan, due today, overdue, rejected, cancelled and returned). Every demo account uses the password in `DEMO_PASSWORD`, which you set in `.env` and never commit. It empties the database and loads the same data again, so it only runs when every account is a test account or a demo account that `DEMO_PASSWORD` opens; otherwise it stops, lists the blocking emails and changes nothing. That keeps a real person who happens to have a demo name from being wiped. It refuses `NODE_ENV=production`, and like `seed:test` it needs `--remote` when `DATABASE_URL` is set. To load the live database, run `npm run seed:demo -- --remote`. Dates count from the day you run it (a loan is due seven days after it starts), so run it on the morning of the demo, or the due today and overdue examples will have moved. Loading signs everyone out, so log in again afterwards. If it stops on blocking emails, use the `DEMO_PASSWORD` of the last run, or delete the listed accounts (for the live database in the Supabase SQL editor, for the local copy by deleting the `PGDATA_DIR` folder). If it says the site was busy, run it again. Do a trial run the day before, so a blocker shows up before the demo.
+
+Settings are environment variables, listed in `.env.example`: `PORT`, `NODE_ENV`, `DATABASE_URL`, `DATABASE_CA`, `PGDATA_DIR` and `TRUST_PROXY`. `dev:server`, `dev:all`, `start`, `seed:test` and `seed:demo` read a `.env` file when there is one; variables already set in the shell or on the host win. Use `NODE_ENV=development` for local work (as in `.env.example`) and `NODE_ENV=production` on the deployed server, where it marks the session cookie Secure and stops `seed:test`. `npm run build` ignores `.env` and the shell NODE_ENV, so the site is always built with production React. On a host that sets `NODE_ENV=production` before installing, npm skips devDependencies (vite is one), so install with `npm ci --include=dev` before `npm run build`. Set `TRUST_PROXY=1` only behind a proxy you control.
 
 ## Database
 
@@ -42,15 +45,14 @@ To move the data of the old SQLite version, copy `app.db` somewhere safe and run
 
 ## Equipment and administrators
 
-Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view each account's role at `/users`. The catalogue at `/` is public, and the dashboard at `/dashboard` lists the same equipment for every signed-in user, with search and filters. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add and edit use `requireAdmin(db)`, so students and faculty get `403`.
+Administrators manage equipment at `/equipment/new` and `/equipment/:id/edit`, and view accounts and change their roles at `/users`. The catalogue at `/` is public. The dashboard at `/dashboard` is for administrators only: it lists the equipment with search and filters, and each row has Edit and Delete. Delete asks for confirmation first. Students and faculty who open `/dashboard` see a "not allowed" page. The API is mounted at `/api/equipment`: `GET` is public so visitors can browse the catalogue, while add, edit and delete use `requireAdmin(db)`, so students and faculty get `403`. `DELETE /api/equipment/:id` answers `204`, `404` for an unknown id, and `409` when the item already has borrow requests, so an item with history cannot be deleted.
 
-## Viewing roles
+## Users and roles
 
-The Users page at `/users` (also reachable from the Users item in the dashboard sidebar) lists accounts and marks each one with its role. It is read-only: there is no control to switch an account between student, faculty and admin. The page calls `GET /api/users`, which uses `requireAdmin(db)`: guests get `401`, students and faculty get `403`, and the response never includes password hashes.
+The Users page at `/users` (also reachable from the Users item in the dashboard sidebar) lists accounts and marks each one with its role. Each row has a menu with Change Role, which opens a dialog to pick Student, Faculty or Administrator. Promoting an account to administrator asks for a second confirmation. The page calls `GET /api/users` and `PATCH /api/users/:id/role`, which use `requireAdmin(db)`: guests get `401`, students and faculty get `403`, and the response never includes password hashes.
 
-Student and faculty roles come from the email address at signup. To grant the admin role, promote an account directly in the database as shown below. The `PATCH /api/users/:id/role` endpoint still exists for administrative scripts: it takes a JSON body such as `{ "role": "admin" }`, uses the same admin guard, accepts only `student`, `faculty` and `admin` (`400` otherwise), answers `404` for an unknown id and `415` for a non-JSON write, refuses to demote the last administrator, and takes effect on that user's next request.
-
-Administrators are not created at signup. To create the very first one, promote an existing account directly in the database:
+Student and faculty roles come from the email address at signup. After that, an administrator can change any account's role on the Users page. `PATCH /api/users/:id/role` takes a JSON body such as `{ "role": "admin" }`, accepts only `student`, `faculty` and `admin` (`400` otherwise), answers `404` for an unknown id and `415` for a non-JSON write, refuses with `409` to demote the last administrator, and takes effect on that user's next request.
+Administrators are not created at signup. To create the very first one, when there is no administrator yet to open the Users page, promote an existing account directly in the database:
 
 ```
 node --env-file-if-exists=.env --input-type=module -e 'import { openDb } from "./backend/db.js"; const db = await openDb(process.env.DATABASE_URL || process.env.PGDATA_DIR || "data/pgdata"); await db.prepare("UPDATE users SET role = ? WHERE email = ?").run("admin", "lastname.firstname@cadt.edu.kh"); await db.close();'
@@ -65,6 +67,12 @@ The API is mounted at `/api/borrow-requests`: `GET /` lists the caller's request
 Administrators can view overdue approved loans at `/admin/overdue` in the dashboard or through `/api/admin/overdue`. A loan is overdue when its stored return date is before the server's current calendar date; pending, rejected and returned requests are excluded. Borrowers see their due date and remaining or overdue days under My Requests. When the notification bell checks for updates, it creates a reminder for approved loans due the next day. The local test seed adds a clearly marked sample loan so the overdue page has a demo row.
 Students and faculty can cancel their own pending requests through `POST /api/borrow-requests/:id/cancel`; administrators can cancel approved requests through their admin request page. Cancelling an approved loan restores its equipment stock. A rejected request is already closed and cannot be cancelled, so its reason stays visible in My requests. The admin page also lets staff record actual returns, which saves the return time and restores stock.
 
+## Overview
+
+Administrators have a single summary page at `/admin/overview`, behind the same `RoleGate` as the other admin pages. It shows pending requests, approved loans still out, overdue loans and loans due today; each number links to the list with that filter applied (`/admin/requests?status=pending`, `?status=approved`, `/admin/overdue` and `?status=approved&due=today`). The borrow-request list reads those query parameters, so a card opens on the matching rows.
+
+The page calls `GET /api/admin/overview`, which `requireAdmin(db)` protects: guests get `401`, students and faculty get `403`. It returns `counts` (`pending`, `onLoan`, `overdue`, `dueToday`), `today`, the Phnom Penh `month` range and `topItems`: the five most borrowed items in that calendar month with their loan counts. Only approved and returned requests count as loans, and the month boundaries use `Asia/Phnom_Penh`, so the report follows the reader's calendar even when the server runs in another zone.
+
 ## Add to it
 
 - Protect an API route with `requireAuth(db)` (any signed-in user) or `requireRole(db, "admin")` (only those roles; `requireRole(db, "student", "faculty")` works too) from `backend/auth.js`. Both answer 401 without a session, `requireRole` answers 403 for other roles, and both set `req.user` to `{ id, email, fullName, role }`. A misspelt role name stops the server at startup. `requireAdmin(db)` is the same as `requireRole(db, "admin")`.
@@ -77,7 +85,7 @@ Students and faculty can cancel their own pending requests through `POST /api/bo
 
 ## Roles
 
-There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. The Users page shows these roles as read-only marks; `ROLES` in `shared/rules.js` is the shared list of allowed values.
+There are three roles: `student`, `faculty` and `admin` (listed in `ROLES` in `shared/rules.js`). Students and faculty use the catalogue and their own `/requests` pages. Only administrators can open `/dashboard`, `/admin/overview`, `/users`, `/equipment/new` and `/equipment/:id/edit`, and only they see the Dashboard link. The others get a "not allowed" page with a way back to the catalogue. An administrator changes a role on the Users page; `ROLES` in `shared/rules.js` is the shared list of allowed values.
 
 ## Notifications
 

@@ -84,7 +84,12 @@ function sqliteRows(path, table) {
     lite.close();
   }
 }
-const pgRows = async (db, table) => (await db.prepare(`SELECT * FROM ${table} ORDER BY ${keyOf(table)}`).all()).map(plain);
+const pgRows = async (db, table) => {
+  const columns = table === "equipment"
+    ? "id, name, category, quantity, available, asset_id, location, created_at, updated_at"
+    : "*";
+  return (await db.prepare(`SELECT ${columns} FROM ${table} ORDER BY ${keyOf(table)}`).all()).map(plain);
+};
 const pgDump = async (db) => Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, await pgRows(db, t)])));
 const total = async (db) => (await Promise.all(TABLES.map(async (t) => (await db.prepare(`SELECT COUNT(*)::int AS n FROM ${t}`).get()).n))).reduce((a, b) => a + b, 0);
 const fileState = (path) => ({ bytes: readFileSync(path), mtime: statSync(path).mtimeMs });
@@ -119,6 +124,11 @@ test("copy keeps total, shelf and loans for every item, and a second run changes
   const first = await copySqliteToPostgres(path, db);
   assert.deepEqual(copiedOf(first), { users: 4, sessions: 0, equipment: 3, borrow_requests: 8, notifications: 0 });
   for (const table of TABLES) assert.deepEqual(await pgRows(db, table), sqliteRows(path, table), table);
+  assert.deepEqual(
+    await db.prepare("SELECT accessories, status FROM equipment ORDER BY id").all(),
+    [{ accessories: [], status: "AVAILABLE" }, { accessories: [], status: "AVAILABLE" }, { accessories: [], status: "AVAILABLE" }],
+    "legacy SQLite items receive safe defaults for return inspections",
+  );
   const stock = await db.prepare(
     `SELECT e.id, e.quantity, e.available,
             (SELECT COUNT(*)::int FROM borrow_requests r WHERE r.equipment_id = e.id AND r.status = 'approved') AS loans

@@ -71,14 +71,25 @@ async function start(t) {
 }
 
 test("the card's steps end with 3 owned and 3 available after the return", async (t) => {
-  const { addItem, edit, lend, giveBack, stock } = await start(t);
+  const { db, addItem, edit, lend, giveBack, stock } = await start(t);
   const id = await addItem(2);
   const loan = await lend(id);
   assert.deepEqual(await stock(id), { quantity: 2, available: 1 });
 
   const edited = await edit(id, 3);
   assert.equal(edited.status, 200);
-  assert.deepEqual(edited.body.equipment, { id, name: "Epson projector", category: "Projector", quantity: 3, available: 2 });
+  const stored = await db.prepare("SELECT asset_id, location FROM equipment WHERE id = ?").get(id);
+  assert.deepEqual(edited.body.equipment, {
+    id,
+    name: "Epson projector",
+    category: "Projector",
+    quantity: 3,
+    available: 2,
+    assetId: stored.asset_id,
+    location: stored.location,
+    accessories: [],
+    status: "AVAILABLE",
+  });
 
   await giveBack(loan);
   assert.deepEqual(await stock(id), { quantity: 3, available: 3 });

@@ -304,7 +304,7 @@ test("row level security is on for every table, works twice on the same folder, 
   const db = await openDb(folder); // the schema runs again over the existing tables
   t.after(() => db.close());
 
-  const names = ["users", "sessions", "equipment", "borrow_requests", "notifications"];
+  const names = ["users", "sessions", "equipment", "borrow_requests", "notifications", "return_records", "email_logs"];
   const flags = await db.prepare("SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY relname").all();
   assert.deepEqual(flags.map((f) => f.relname), [...names].sort());
   assert.ok(flags.every((f) => f.relrowsecurity === true), JSON.stringify(flags));
@@ -400,16 +400,23 @@ test("a taken id is fine only for the same row: changing any single column of an
 
   const columns = await db.prepare("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name, ordinal_position").all();
   // Columns whose values are restricted by a check constraint get a different allowed value instead of a suffix.
-  const swap = { "users.role": ["student", "faculty"], "borrow_requests.status": ["approved", "returned"] };
+  const swap = {
+    "users.role": ["student", "faculty"],
+    "borrow_requests.status": ["approved", "returned"],
+    "equipment.status": ["AVAILABLE", "MAINTENANCE"],
+  };
   let checked = 0;
   for (const { table_name: table, column_name: column, data_type: type } of columns) {
     const key = TABLES[table];
     if (!key || column === key) continue; // the key is how the row is found; a different key is simply a new row
+    if (table === "equipment" && ["accessories", "status"].includes(column)) continue; // not present in the legacy SQLite source
     const target = table === "sessions" ? `${key} = '${TOKEN_A}'` : `${key} = 1`;
     const original = (await db.prepare(`SELECT ${column} AS v FROM ${table} WHERE ${target}`).get()).v;
     const mutate = swap[`${table}.${column}`]
       ? `CASE WHEN ${column} = '${swap[`${table}.${column}`][0]}' THEN '${swap[`${table}.${column}`][1]}' ELSE '${swap[`${table}.${column}`][0]}' END`
-      : type === "text" ? `COALESCE(${column}, '') || 'X'` : `COALESCE(${column}, 0) + 1`;
+      : type === "text" ? `COALESCE(${column}, '') || 'X'`
+        : type === "jsonb" ? `COALESCE(${column}, '[]'::jsonb) || '["X"]'::jsonb`
+          : `COALESCE(${column}, 0) + 1`;
     await db.exec(`UPDATE ${table} SET ${column} = ${mutate} WHERE ${target}`);
     const changed = await snapshot(db);
     assert.notEqual(changed, stable, `${table}.${column} was not changed by the test itself`);

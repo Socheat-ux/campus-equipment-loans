@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { ErrorText, Field, SelectField } from "../../auth/AuthUI.jsx";
-import { EQUIPMENT_CATEGORIES, equipmentInput } from "../../../../shared/rules.js";
+import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS, EQUIPMENT_STATUSES, equipmentInput } from "../../../../shared/rules.js";
 import { CloseIcon } from "../Icons.jsx";
 
 export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
@@ -9,6 +9,8 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
   const [name, setName] = useState(item?.name ?? "");
   const [category, setCategory] = useState(item?.category ?? "");
   const [quantity, setQuantity] = useState(item ? String(item.quantity) : "");
+  const [accessories, setAccessories] = useState((item?.accessories ?? []).join("\n"));
+  const [status, setStatus] = useState(item?.status ?? "AVAILABLE");
   const [fields, setFields] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,7 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
       setError("");
       setFields({});
     });
-    const check = equipmentInput({ name, category, quantity });
+    const check = equipmentInput({ name, category, quantity, accessories: accessories.split("\n"), status });
     setFields(check.fields);
     if (Object.keys(check.fields).length) return setError("Please fix the fields below.");
     setBusy(true);
@@ -115,6 +117,32 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
             />
+            <div className="field dash-reason-field">
+              <label htmlFor="equipment-accessories">Included accessories</label>
+              <textarea
+                id="equipment-accessories"
+                value={accessories}
+                maxLength={40 * 81}
+                rows={4}
+                placeholder="Enter one accessory per line"
+                onChange={(event) => setAccessories(event.target.value)}
+              />
+              <small className="hint">One accessory per line. These become the return inspection checklist.</small>
+              {fields.accessories && <small className="field-error">{fields.accessories}</small>}
+            </div>
+            {editing && (
+              <SelectField
+                label="Equipment status"
+                name="status"
+                errorId={shown}
+                error={fields.status}
+                hint="Mark as Available only after inspection or repair is complete."
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                {EQUIPMENT_STATUSES.map((value) => <option key={value} value={value}>{EQUIPMENT_STATUS_LABELS[value]}</option>)}
+              </SelectField>
+            )}
             <ErrorText id={errorId}>{error}</ErrorText>
           </div>
 

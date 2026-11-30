@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAdmin } from "./auth.js";
 import { isId, withTransaction } from "./db.js";
 import { notify } from "./notifications.js";
-import { addDaysISO, BORROW_MAX_DAYS, hasControlChars, parseISODate, rejectionReasonError, todayISO } from "../shared/rules.js";
+import { addDaysISO, BORROW_MAX_DAYS, EQUIPMENT_STATUS_BY_CONDITION, hasControlChars, parseISODate, rejectionReasonError, returnInspectionInput, todayISO } from "../shared/rules.js";
 
 // Approving after the start date would create a loan that is already late, so the admin rejects instead.
 const START_PASSED = "The start date has passed. Reject this request so the student can send a new one.";
@@ -15,13 +15,23 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 const selectColumns = `
   SELECT r.id, r.equipment_id, e.name AS equipment_name, e.asset_id AS equipment_asset_id,
-         e.location AS equipment_location, e.available AS stock, e.quantity AS total,
+         e.location AS equipment_location, e.accessories, e.available AS stock, e.quantity AS total,
          r.user_id, u.full_name AS requester_name, u.email AS requester_email, u.role AS requester_role,
          r.borrow_date, r.return_date, r.purpose, r.status, r.created_at,
-         r.decided_by, r.decided_at, r.decision_reason, r.returned_at
+         r.decided_by, r.decided_at, r.decision_reason, r.returned_at,
+         rr.id AS return_record_id, rr.returned_at AS inspected_returned_at, rr.condition AS return_condition,
+         rr.accessories_returned, rr.accessories_missing, rr.notes AS return_notes,
+         rr.processed_by, pu.full_name AS processor_name, rr.equipment_status AS return_equipment_status
   FROM borrow_requests r
   JOIN equipment e ON e.id = r.equipment_id
-  JOIN users u ON u.id = r.user_id`;
+  JOIN users u ON u.id = r.user_id
+  LEFT JOIN return_records rr ON rr.request_id = r.id
+  LEFT JOIN users pu ON pu.id = rr.processed_by`;
+
+const jsonArray = (value) => {
+  if (Array.isArray(value)) return value;
+  try { const parsed = JSON.parse(value ?? "[]"); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+};
 
 const asAdminRequest = (row) => ({
   id: row.id,
@@ -44,6 +54,20 @@ const asAdminRequest = (row) => ({
   decidedAt: row.decided_at,
   decisionReason: row.decision_reason,
   returnedAt: row.returned_at,
+  ...(jsonArray(row.accessories).length ? { accessories: jsonArray(row.accessories) } : {}),
+  ...(row.return_record_id ? {
+    returnRecord: {
+      id: row.return_record_id,
+      returnedAt: row.inspected_returned_at,
+      condition: row.return_condition,
+      accessoriesReturned: jsonArray(row.accessories_returned),
+      accessoriesMissing: jsonArray(row.accessories_missing),
+      notes: row.return_notes,
+      processedBy: row.processed_by,
+      processorName: row.processor_name,
+      equipmentStatus: row.return_equipment_status,
+    },
+  } : {}),
 });
 
 class ConflictError extends Error {}
@@ -55,10 +79,11 @@ const contains = (text) => `%${text.replace(/[!%_]/g, (c) => `!${c}`)}%`;
 
 // Turns the list's query string into a WHERE clause. Every value is bound, never pasted into the SQL.
 // status: one status or "all" (default "pending"); from and to: borrow date range, inclusive;
-// item: part of the item name or asset ID; borrower: part of the full name or email.
+// item: part of the item name or asset ID; borrower: part of the full name or email;
+// due: "today" narrows the return date to the current Cambodia day.
 export function historyFilter(query) {
   const value = (name) => query[name] ?? "";
-  for (const name of ["status", "from", "to", "item", "borrower"]) {
+  for (const name of ["status", "from", "to", "item", "borrower", "due"]) {
     if (typeof value(name) !== "string") return { error: `Use ${name} once.` };
   }
   const status = value("status") || "pending";
@@ -70,6 +95,8 @@ export function historyFilter(query) {
   if (from && !parseISODate(from)) return { error: "From must be a date like 2026-11-01." };
   if (to && !parseISODate(to)) return { error: "To must be a date like 2026-11-30." };
   if (from && to && from > to) return { error: "From must be on or before To." };
+  const due = value("due");
+  if (due && due !== "today") return { error: "Due must be today." };
   const item = value("item").trim();
   const borrower = value("borrower").trim();
   if (item.length > SEARCH_MAX || borrower.length > SEARCH_MAX) {
@@ -87,6 +114,7 @@ export function historyFilter(query) {
   if (status !== "all") add("r.status = ?", status);
   if (from) add("r.borrow_date >= ?", from);
   if (to) add("r.borrow_date <= ?", to);
+  if (due) add("r.return_date = ?", todayISO());
   // Postgres LIKE is case-sensitive, so the searches use ILIKE to ignore case.
   if (item) add("(e.name ILIKE ? ESCAPE '!' OR e.asset_id ILIKE ? ESCAPE '!')", contains(item), contains(item));
   if (borrower) add("(u.full_name ILIKE ? ESCAPE '!' OR u.email ILIKE ? ESCAPE '!')", contains(borrower), contains(borrower));
@@ -153,6 +181,12 @@ export function adminBorrowRequestsRouter(db) {
       (await db.prepare("SELECT status, COUNT(*)::int AS n FROM borrow_requests GROUP BY status").all()).map((row) => [row.status, row.n]),
     );
     const counts = Object.fromEntries(STATUSES.map((name) => [name, totals[name] ?? 0]));
+    // Only the due-today view needs this extra tab count; other responses keep their established shape.
+    if (filter.due) {
+      counts.dueToday = (
+        await db.prepare("SELECT COUNT(*)::int AS n FROM borrow_requests WHERE status = 'approved' AND return_date = ?").get(todayISO())
+      ).n;
+    }
     return res.json({ requests: rows, counts, today: todayISO(), viewerId: req.user.id });
   });
 
@@ -184,9 +218,9 @@ export function adminBorrowRequestsRouter(db) {
         if (current.user_id === req.user.id) throw forbidden(OWN_REQUEST);
         if (current.borrow_date < todayISO()) throw conflict(START_PASSED);
         const equipment = await tx
-          .prepare("SELECT id, name, location, available FROM equipment WHERE id = ? FOR NO KEY UPDATE")
+          .prepare("SELECT id, name, location, available, status FROM equipment WHERE id = ? FOR NO KEY UPDATE")
           .get(current.equipment_id);
-        if (!equipment || equipment.available < 1) throw conflict("This item is no longer available.");
+        if (!equipment || equipment.available < 1 || equipment.status !== "AVAILABLE") throw conflict("This item is no longer available.");
         const decidedAt = new Date().toISOString();
         await tx.prepare("UPDATE equipment SET available = available - 1, updated_at = ? WHERE id = ?").run(
           decidedAt,
@@ -253,23 +287,64 @@ export function adminBorrowRequestsRouter(db) {
     if (request.status !== "approved") {
       return res.status(409).json({ error: "Only approved loans can be marked returned." });
     }
+    // Keep older admin clients working: an empty body records a GOOD inspection with every listed accessory returned.
+    // The current admin UI always sends explicit inspection details.
+    const hasInspection = req.body && Object.keys(req.body).length > 0;
+    const inspectionInput = hasInspection
+      ? req.body
+      : { condition: "GOOD", accessoriesReturned: jsonArray(request.accessories), notes: "" };
+    const inspection = returnInspectionInput(inspectionInput, jsonArray(request.accessories));
+    if (Object.keys(inspection.fields).length) {
+      return res.status(400).json({ error: "Please fix the inspection details.", fields: inspection.fields });
+    }
     try {
       await withTransaction(db, async (tx) => {
         const current = await lockRequest(tx, id);
         if (!current || current.status !== "approved") throw conflict("Only approved loans can be marked returned.");
-        await tx.prepare("SELECT id FROM equipment WHERE id = ? FOR NO KEY UPDATE").get(current.equipment_id);
-        // LEAST: a returned item is always recorded, and stock never goes above what the store owns.
+        const equipment = await tx.prepare("SELECT id, accessories FROM equipment WHERE id = ? FOR NO KEY UPDATE").get(current.equipment_id);
+        const lockedInspectionInput = hasInspection
+          ? req.body
+          : { condition: "GOOD", accessoriesReturned: jsonArray(equipment?.accessories), notes: "" };
+        const lockedInspection = returnInspectionInput(lockedInspectionInput, jsonArray(equipment?.accessories));
+        if (Object.keys(lockedInspection.fields).length) {
+          throw Object.assign(new Error("Please fix the inspection details."), { status: 400, fields: lockedInspection.fields });
+        }
         const returnedAt = new Date().toISOString();
         await tx.prepare("UPDATE borrow_requests SET status = 'returned', returned_at = ? WHERE id = ?").run(returnedAt, id);
-        await tx.prepare("UPDATE equipment SET available = LEAST(available + 1, quantity), updated_at = ? WHERE id = ?").run(returnedAt, current.equipment_id);
+        const equipmentStatus = EQUIPMENT_STATUS_BY_CONDITION[lockedInspection.value.condition];
+        await tx.prepare(`
+          INSERT INTO return_records
+            (request_id, returned_at, condition, accessories_returned, accessories_missing, notes, processed_by, equipment_status, created_at, updated_at)
+          VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?)
+        `).run(
+          id, returnedAt, lockedInspection.value.condition,
+          JSON.stringify(lockedInspection.value.accessoriesReturned), JSON.stringify(lockedInspection.value.accessoriesMissing),
+          lockedInspection.value.notes, req.user.id, equipmentStatus, returnedAt, returnedAt,
+        );
+        if (equipmentStatus === "AVAILABLE") {
+          await tx.prepare(`
+            UPDATE equipment SET available = CASE WHEN status = 'AVAILABLE' THEN LEAST(available + 1, quantity) ELSE available END,
+              updated_at = ? WHERE id = ?
+          `).run(returnedAt, current.equipment_id);
+        } else {
+          // The aggregate equipment status is conservative: no copies are borrowable until an admin clears it after inspection or repair.
+          await tx.prepare("UPDATE equipment SET status = ?, available = 0, updated_at = ? WHERE id = ?")
+            .run(equipmentStatus, returnedAt, current.equipment_id);
+        }
+        const message = lockedInspection.value.condition === "GOOD"
+          ? `Equipment returned: ${request.equipment_name}.`
+          : lockedInspection.value.condition === "MISSING_ACCESSORIES"
+            ? "Your equipment return has been recorded. Further inspection is required."
+            : "Your equipment return has been recorded. The equipment requires maintenance.";
         await notify(tx, {
           userId: current.user_id,
           type: "request_returned",
-          message: `Equipment returned: ${request.equipment_name}.`,
+          message,
           requestId: id,
         });
       });
     } catch (err) {
+      if (err?.status === 400) return res.status(400).json({ error: err.message, fields: err.fields });
       return sendConflict(res, err);
     }
     return res.json({ request: asAdminRequest(await findRequest(id)) });

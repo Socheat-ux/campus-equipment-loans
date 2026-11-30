@@ -186,7 +186,7 @@ test("guard: an item deleted between the equipment lookup and the insert turns a
   const h = await start(t, (db) =>
     interleave(
       db,
-      (sql) => sql.startsWith("SELECT id, name, available FROM equipment"),
+      (sql) => sql.startsWith("SELECT id, name, available, status FROM equipment"),
       () => db.prepare("DELETE FROM equipment WHERE id = ?").run(camera),
     ).wrapped,
   );

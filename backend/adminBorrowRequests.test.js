@@ -32,9 +32,9 @@ async function start(t) {
     if (role === "admin") await db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(user.id);
     return { cookie: res.headers.get("set-cookie").split(";")[0], id: user.id };
   };
-  const addEquipment = async (name, quantity) =>
+  const addEquipment = async (name, quantity, accessories = []) =>
     Number(
-      (await db.prepare("INSERT INTO equipment (name, category, quantity) VALUES (?, 'Laptop', ?) RETURNING id").run(name, quantity))
+      (await db.prepare("INSERT INTO equipment (name, category, quantity, accessories) VALUES (?, 'Laptop', ?, ?::jsonb) RETURNING id").run(name, quantity, JSON.stringify(accessories)))
         .lastInsertRowid,
     );
   const createRequest = async (student, equipmentId, name = "Dell Latitude", purpose = "Final year project") => {
@@ -50,6 +50,32 @@ async function start(t) {
   };
   return { db, call, signup, addEquipment, createRequest };
 }
+
+test("return inspection records condition and missing accessories, and holds the equipment for inspection", async (t) => {
+  const { db, call, signup, addEquipment, createRequest } = await start(t);
+  const admin = await signup("chan.nita@cadt.edu.kh", "admin");
+  const student = await signup("sok.dara@student.cadt.edu.kh");
+  const equipmentId = await addEquipment("Camera kit", 1, ["Battery", "Lens cap"]);
+  const request = await createRequest(student, equipmentId, "Camera kit");
+  assert.equal((await call("POST", `/api/admin/borrow-requests/${request.id}/approve`, {}, admin.cookie)).status, 200);
+
+  const response = await call("POST", `/api/admin/borrow-requests/${request.id}/return`, {
+    condition: "MISSING_ACCESSORIES",
+    accessoriesReturned: ["Battery"],
+    notes: "Lens cap was not returned.",
+  }, admin.cookie);
+  assert.equal(response.status, 200);
+  const { request: returned } = await response.json();
+  assert.equal(returned.returnRecord.condition, "MISSING_ACCESSORIES");
+  assert.deepEqual(returned.returnRecord.accessoriesReturned, ["Battery"]);
+  assert.deepEqual(returned.returnRecord.accessoriesMissing, ["Lens cap"]);
+  assert.equal(returned.returnRecord.notes, "Lens cap was not returned.");
+  assert.equal(returned.returnRecord.equipmentStatus, "INSPECTION_REQUIRED");
+  assert.deepEqual(
+    await db.prepare("SELECT status, available FROM equipment WHERE id = ?").get(equipmentId),
+    { status: "INSPECTION_REQUIRED", available: 0 },
+  );
+});
 
 test("an admin sees pending requests with requester, item and stock details plus counts", async (t) => {
   const { db, call, signup, addEquipment, createRequest } = await start(t);

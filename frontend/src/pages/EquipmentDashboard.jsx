@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createEquipment, deleteEquipment, listEquipment, updateEquipment } from "../equipment/api.js";
-import { EQUIPMENT_CATEGORIES } from "../../../shared/rules.js";
+import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import DashboardLayout from "../layouts/DashboardLayout.jsx";
 import EquipmentDrawer from "../components/equipment/EquipmentDrawer.jsx";
@@ -107,8 +107,9 @@ export default function EquipmentDashboard({ initialEquipment, user: userProp, o
       const haystack = `${item.name} ${item.category}`.toLowerCase();
       if (!words.every((word) => haystack.includes(word))) return false;
       if (category !== "all" && item.category !== category) return false;
-      if (status === "available" && item.available <= 0) return false;
-      if (status === "out" && item.available > 0) return false;
+      const borrowable = item.available > 0 && (item.status ?? "AVAILABLE") === "AVAILABLE";
+      if (status === "available" && !borrowable) return false;
+      if (status === "out" && borrowable) return false;
       return true;
     });
   }, [items, search, category, status]);
@@ -131,13 +132,13 @@ export default function EquipmentDashboard({ initialEquipment, user: userProp, o
     if (mode === "edit" && drawer?.item) {
       const onLoan = drawer.item.quantity - drawer.item.available;
       const saved = preview
-        ? { ...drawer.item, ...values, available: values.quantity - onLoan }
+        ? { ...drawer.item, ...values, available: values.status === "AVAILABLE" ? values.quantity - onLoan : 0 }
         : await updateEquipment(drawer.item.id, values);
       setItems((previous) => previous.map((item) => (item.id === saved.id ? saved : item)));
       setToast({ type: "success", message: "Equipment updated successfully." });
     } else {
       const nextId = items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-      const saved = preview ? { id: nextId, ...values, available: values.quantity } : await createEquipment(values);
+      const saved = preview ? { id: nextId, ...values, available: values.status === "AVAILABLE" ? values.quantity : 0 } : await createEquipment(values);
       setItems((previous) => [saved, ...previous]);
       setPage(1);
       setToast({ type: "success", message: `“${values.name}” was added to the catalogue.` });
@@ -282,9 +283,9 @@ export default function EquipmentDashboard({ initialEquipment, user: userProp, o
                     <td>{item.quantity}</td>
                     <td>{item.available} of {item.quantity} available</td>
                     <td>
-                      <span className={`dash-status ${item.available > 0 ? "is-available" : "is-out"}`}>
+                      <span className={`dash-status ${item.available > 0 && item.status === "AVAILABLE" ? "is-available" : "is-out"}`}>
                         <span className="dot" />
-                        {item.available > 0 ? "Available" : "Out of stock"}
+                        {item.status && item.status !== "AVAILABLE" ? EQUIPMENT_STATUS_LABELS[item.status] : item.available > 0 ? "Available" : "Out of stock"}
                       </span>
                     </td>
                     {isAdmin && (

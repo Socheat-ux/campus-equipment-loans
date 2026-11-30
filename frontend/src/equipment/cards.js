@@ -1,4 +1,4 @@
-import { BORROW_MAX_DAYS } from "../../../shared/rules.js";
+import { BORROW_MAX_DAYS, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
 
 export const CATEGORY_IMAGES = {
   Laptop: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800",
@@ -11,8 +11,6 @@ export const CATEGORY_IMAGES = {
   Other: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=800",
 };
 
-// The catalogue only stores name, category and stock counts, so the card details
-// that the design calls for are derived here.
 export function asCard(item) {
   return {
     id: item.id,
@@ -20,9 +18,11 @@ export function asCard(item) {
     category: item.category,
     image: CATEGORY_IMAGES[item.category] ?? CATEGORY_IMAGES.Other,
     description: `${item.category} equipment available for student borrowing.`,
-    assetId: `EQ-${String(item.id).padStart(4, "0")}`,
-    location: "Library Tech Hub",
-    available: item.available > 0,
+    assetId: item.assetId ?? item.asset_id,
+    location: typeof item.location === "string" ? item.location.trim() : "",
+    available: item.available > 0 && (item.status ?? "AVAILABLE") === "AVAILABLE",
+    equipmentStatus: item.status ?? "AVAILABLE",
+    equipmentStatusLabel: EQUIPMENT_STATUS_LABELS[item.status ?? "AVAILABLE"],
     stock: item.available,
     total: item.quantity,
     maxDays: BORROW_MAX_DAYS,
