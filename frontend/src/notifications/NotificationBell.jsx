@@ -229,7 +229,7 @@ function Bell({ onNavigate }) {
         <BellIcon size={20} />
         {unread > 0 && (
           <span className="notif-count" aria-hidden="true">
-            {unread > 9 ? "9+" : unread}
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
