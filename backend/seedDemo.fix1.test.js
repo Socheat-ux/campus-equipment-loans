@@ -147,7 +147,7 @@ test("every state is there with the app's seven-day span, on a leap day and a mo
     assert.ok(approved.filter((r) => r.return_date < today).length >= 2, "at least two overdue");
     assert.ok(approved.some((r) => r.borrow_date <= today && r.return_date > addDaysISO(today, 1)), "on loan, not due soon");
     assert.ok(approved.every((r) => r.borrow_date <= today), "every loan has started");
-    assert.equal(on("returned").length, 3);
+    assert.equal(on("returned").length, 4); // one per inspection condition
     assert.equal(on("pending").filter((r) => r.borrow_date === today).length, 1, "exactly one pending request starts today");
     assert.ok(on("pending").every((r) => r.borrow_date >= today && r.created_at.slice(0, 10) <= addDaysISO(today, -2)), "pending ones were asked at least two days ago");
     const cancelled = on("cancelled");

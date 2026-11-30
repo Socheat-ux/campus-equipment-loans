@@ -157,6 +157,6 @@ test("the command refuses production, a live database without --remote and a mis
 
   const ok = spawnSync(process.execPath, [script, folder], { env: base, encoding: "utf8" });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /9 accounts, 10 items, 16 requests/);
+  assert.match(ok.stdout, /9 accounts, 10 items, 17 requests/);
   assert.ok(!`${ok.stdout}${ok.stderr}`.includes(PASSWORD), "the demo password is never printed");
 });

@@ -7,7 +7,7 @@ import { isPostgresUrl, openDb, withTransaction } from "./db.js";
 import { checkPassword, hashPassword } from "./auth.js";
 import { notify, notifyAdmins } from "./notifications.js";
 import { TEST_ACCOUNTS, TEST_PASSWORD } from "./seed-dev.js";
-import { addDaysISO, BORROW_MAX_DAYS, displayName, passwordError, todayISO } from "../shared/rules.js";
+import { addDaysISO, BORROW_MAX_DAYS, displayName, EQUIPMENT_STATUS_BY_CONDITION, passwordError, todayISO } from "../shared/rules.js";
 
 // Family name first, as in the email (LastName.FirstName); displayName keeps that order.
 export const DEMO_ACCOUNTS = [
@@ -32,7 +32,7 @@ export const DEMO_EQUIPMENT = [
   { name: "Rode Wireless GO II Microphone", category: "Audio", quantity: 0 },
   { name: "JBL Charge 5 Speaker", category: "Audio", quantity: 3 },
   { name: "TP-Link Archer AX55 Router", category: "Networking", quantity: 2 },
-  { name: "Arduino Uno Starter Kit", category: "Lab", quantity: 8 },
+  { name: "Arduino Uno Starter Kit", category: "Lab", quantity: 8, accessories: ["USB cable", "Jumper wire set"] },
   { name: "HDMI Cable 3 m", category: "Accessories", quantity: 10 },
 ];
 
@@ -62,9 +62,20 @@ export const DEMO_REQUESTS = [
     who: "keo.sophal", item: "Dell Latitude 5440 Laptop", from: -4, status: "cancelled", by: "pich.sopheap", purpose: "Exam invigilation",
     reason: "The exam moved online, so the laptop is not needed.",
   },
-  { who: "sok.dara", item: "Sony ZV-E10 Camera", from: -14, returned: -10, status: "returned", by: "chan.sokha", purpose: "Short film for media class" },
-  { who: "heng.bopha", item: "HDMI Cable 3 m", from: -8, returned: -1, status: "returned", by: "pich.sopheap", purpose: "Seminar in the main hall" },
-  { who: "chea.vanna", item: "Epson EB-X49 Projector", from: -20, returned: -15, status: "returned", by: "chan.sokha", purpose: "Thesis defence rehearsal" },
+  // One return per inspection condition (SCRUM-26). The damaged items have since been repaired, so the shelf shows them available.
+  { who: "sok.dara", item: "Sony ZV-E10 Camera", from: -14, returned: -10, status: "returned", by: "chan.sokha", purpose: "Short film for media class", condition: "GOOD" },
+  {
+    who: "heng.bopha", item: "HDMI Cable 3 m", from: -8, returned: -1, status: "returned", by: "pich.sopheap", purpose: "Seminar in the main hall",
+    condition: "MINOR_DAMAGE", notes: "Connector slightly bent.",
+  },
+  {
+    who: "chea.vanna", item: "Epson EB-X49 Projector", from: -20, returned: -15, status: "returned", by: "chan.sokha", purpose: "Thesis defence rehearsal",
+    condition: "DAMAGED", notes: "Lamp cover cracked; sent for repair.",
+  },
+  {
+    who: "ly.sreymom", item: "Arduino Uno Starter Kit", from: -18, returned: -12, status: "returned", by: "pich.sopheap", purpose: "Sensor lab",
+    condition: "MISSING_ACCESSORIES", accessoriesReturned: ["Jumper wire set"],
+  },
 ];
 
 const emailOf = (who) => DEMO_ACCOUNTS.find((a) => a.email.startsWith(`${who}@`)).email;
@@ -131,10 +142,10 @@ export async function seedDemo(db, password, today = todayISO()) {
       userIds[email.split("@")[0]] = row.lastInsertRowid;
     }
     const itemIds = {};
-    for (const { name, category, quantity } of DEMO_EQUIPMENT) {
+    for (const { name, category, quantity, accessories = [] } of DEMO_EQUIPMENT) {
       const row = await tx
-        .prepare("INSERT INTO equipment (name, category, quantity, created_at, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING id")
-        .run(name, category, quantity, sqlTime(joined), sqlTime(joined));
+        .prepare("INSERT INTO equipment (name, category, quantity, accessories, created_at, updated_at) VALUES (?, ?, ?, ?::jsonb, ?, ?) RETURNING id")
+        .run(name, category, quantity, JSON.stringify(accessories), sqlTime(joined), sqlTime(joined));
       itemIds[name] = row.lastInsertRowid;
     }
 
@@ -169,11 +180,15 @@ export async function seedDemo(db, password, today = todayISO()) {
           r.by ? userIds[r.by] : null, r.decidedAt, r.reason ?? null);
 
       if (r.status === "returned") {
+        // The same record the return route writes: what came back, what is missing, and where the item went next.
+        const expected = DEMO_EQUIPMENT.find((e) => e.name === r.item).accessories ?? [];
+        const back = r.accessoriesReturned ?? expected;
         await tx.prepare(`
           INSERT INTO return_records
             (request_id, returned_at, condition, accessories_returned, accessories_missing, notes, processed_by, equipment_status, created_at, updated_at)
-          VALUES (?, ?, 'GOOD', '[]'::jsonb, '[]'::jsonb, NULL, ?, 'AVAILABLE', ?, ?)
-        `).run(id, r.returnedAt, r.by ? userIds[r.by] : null, r.returnedAt, r.returnedAt);
+          VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?)
+        `).run(id, r.returnedAt, r.condition, JSON.stringify(back), JSON.stringify(expected.filter((a) => !back.includes(a))),
+          r.notes ?? null, r.by ? userIds[r.by] : null, EQUIPMENT_STATUS_BY_CONDITION[r.condition], r.returnedAt, r.returnedAt);
       }
 
       const note = (when, type, message, extra) => notices.push({ at: when, userId: userIds[r.who], type, message, requestId: id, ...extra });
