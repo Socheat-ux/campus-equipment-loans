@@ -88,6 +88,11 @@ test("the seeded notices use exactly the texts the routes write, for every kind 
   assert.equal(reject.status, 200, reject.text);
   const back = await call("POST", `/api/admin/borrow-requests/${await idOf("chea.vanna@student.cadt.edu.kh", "JBL Charge 5 Speaker", "approved")}/return`, admin, {});
   assert.equal(back.status, 200, back.text);
+  // The seed also has damaged and missing-accessory returns, whose notices read differently (SCRUM-26).
+  const damaged = await call("POST", `/api/admin/borrow-requests/${await idOf("sok.dara@student.cadt.edu.kh", "Dell Latitude 5440 Laptop", "approved")}/return`, admin, { condition: "DAMAGED", accessoriesReturned: [] });
+  assert.equal(damaged.status, 200, damaged.text);
+  const partial = await call("POST", `/api/admin/borrow-requests/${await idOf("noun.sovann@student.cadt.edu.kh", "Arduino Uno Starter Kit", "approved")}/return`, admin, { condition: "MISSING_ACCESSORIES", accessoriesReturned: ["Jumper wire set"] });
+  assert.equal(partial.status, 200, partial.text);
   const adminCancel = await call("POST", `/api/admin/borrow-requests/${await idOf("ly.sreymom@student.cadt.edu.kh", "Dell Latitude 5440 Laptop", "approved")}/cancel`, admin, { reason: "Wording check reason" });
   assert.equal(adminCancel.status, 200, adminCancel.text);
   const own = await call("POST", `/api/borrow-requests/${await idOf("sok.dara@student.cadt.edu.kh", "Epson EB-X49 Projector", "pending")}/cancel`, dara, {});

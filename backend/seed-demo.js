@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { isPostgresUrl, openDb, withTransaction } from "./db.js";
 import { checkPassword, hashPassword } from "./auth.js";
 import { notify, notifyAdmins } from "./notifications.js";
+import { returnNotice } from "./adminBorrowRequests.js";
 import { TEST_ACCOUNTS, TEST_PASSWORD } from "./seed-dev.js";
 import { addDaysISO, BORROW_MAX_DAYS, displayName, EQUIPMENT_STATUS_BY_CONDITION, passwordError, todayISO } from "../shared/rules.js";
 
@@ -88,7 +89,7 @@ const MESSAGES = {
   submitted: (item) => `Your request for ${item} was submitted and is awaiting approval.`,
   approved: (item, from, to) => `Request approved. ${item} is ready for pickup at ${LOCATION} on ${from}; return by ${to}.`,
   rejected: (item) => `Request rejected. ${item}. See the reason in My requests.`,
-  returned: (item) => `Equipment returned: ${item}.`,
+  returned: returnNotice,
   cancelled: (item, byAdmin, reason) =>
     byAdmin ? `Your request for ${item} was cancelled by an administrator.${reason ? ` Reason: ${reason}` : ""}`.slice(0, 300) : `Your request for ${item} was cancelled.`,
 };
@@ -196,7 +197,7 @@ export async function seedDemo(db, password, today = todayISO()) {
       notices.push({ at: r.at, toAdmins: true, type: "request_submitted", message: `New borrow request from ${displayName(emailOf(r.who))} for ${r.item}.`, requestId: id });
       if (r.approvedAt && r.status !== "rejected") note(r.approvedAt, "request_approved", MESSAGES.approved(r.item, from, to));
       if (r.status === "rejected") note(r.decidedAt, "request_rejected", MESSAGES.rejected(r.item), { reason: r.reason });
-      if (r.status === "returned") note(r.returnedAt, "request_returned", MESSAGES.returned(r.item));
+      if (r.status === "returned") note(r.returnedAt, "request_returned", MESSAGES.returned(r.item, r.condition));
       if (r.status === "cancelled") note(r.cancelledAt, "request_cancelled", MESSAGES.cancelled(r.item, Boolean(r.by), r.reason));
     }
     notices.sort(byTime); // stable, so ties keep request order

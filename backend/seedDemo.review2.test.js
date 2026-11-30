@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { createApp } from "./app.js";
+import { returnNotice } from "./adminBorrowRequests.js";
 import { DEMO_ACCOUNTS, seedDemo } from "./seed-demo.js";
 import { addDaysISO, BORROW_MAX_DAYS, borrowDateError, purposeError, rejectionReasonError, todayISO } from "../shared/rules.js";
 
@@ -55,6 +56,7 @@ async function replay(db, today) {
   const items = new Map((await db.prepare("SELECT * FROM equipment").all()).map((e) => [e.id, e]));
   const requests = await db.prepare("SELECT * FROM borrow_requests ORDER BY id").all();
   const notices = await db.prepare("SELECT * FROM notifications ORDER BY id").all();
+  const conditions = new Map((await db.prepare("SELECT request_id, condition FROM return_records").all()).map((x) => [x.request_id, x.condition]));
   const admins = [...users.values()].filter((u) => u.role === "admin");
   const isAdmin = (id) => admins.some((a) => a.id === id);
   const events = [];
@@ -100,7 +102,8 @@ async function replay(db, today) {
     }
     if (r.status === "returned") {
       expected += 1;
-      expect("request_returned", `Equipment returned: ${e.name}.`, r.returned_at);
+      // The notice depends on the inspection condition (SCRUM-26): the same helper the return route uses.
+      expect("request_returned", returnNotice(e.name, conditions.get(r.id)), r.returned_at);
       events.push({ at: r.returned_at, kind: "return", r, tag });
     }
     if (r.status === "cancelled") {
