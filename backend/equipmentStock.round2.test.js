@@ -286,6 +286,19 @@ test("the equipment table shows 'x of y available', also at 0", async () => {
   assert.ok(all.includes("0 of 0 available"), all.join(" | "));
 });
 
+test("the equipment breadcrumb goes straight from Home to Equipment", async () => {
+  const page = await loadPage("frontend/src/pages/EquipmentDashboard.jsx", {
+    "equipment/api[.]js$": "export const createEquipment = 0, deleteEquipment = 0, listEquipment = 0, updateEquipment = 0;",
+    "AuthContext[.]jsx$": "export const useAuth = () => globalThis.__U.auth;",
+    "layouts/DashboardLayout[.]jsx$": LAYOUT,
+    "equipment/EquipmentDrawer[.]jsx$": NOTHING,
+    "equipment/Toast[.]jsx$": NOTHING,
+  });
+  const tree = render(page, { initialEquipment: [] });
+  const breadcrumb = [...walk(tree)].find((node) => node.type === "nav" && node.props?.className === "dash-breadcrumb");
+  assert.equal(text(breadcrumb), "Home/Equipment");
+});
+
 test("an admin request row with no stock shows '0 of 2 available'", async () => {
   const page = await loadPage("frontend/src/pages/AdminBorrowRequests.jsx", {
     "layouts/DashboardLayout[.]jsx$": LAYOUT,

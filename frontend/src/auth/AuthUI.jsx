@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
+import BrandLogo from "../components/BrandLogo.jsx";
 
 export function AuthShell({ title, subtitle, wide = false, headingRef, children }) {
   return (
     <main className="auth-page">
       <section className={wide ? "auth-card auth-card-wide" : "auth-card"}>
-        <p className="brand">CADT</p>
+        <BrandLogo className="brand-logo-auth" />
         <p className="brand-sub">Campus Equipment Loans</p>
         <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
         <p className="subtitle">{subtitle}</p>

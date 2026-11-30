@@ -163,12 +163,10 @@ export default function EquipmentDashboard({ initialEquipment, user: userProp, o
   }
 
   return (
-    <DashboardLayout user={user} onLogout={onLogout}>
+    <DashboardLayout user={user} onLogout={onLogout} active="dashboard">
       <div className="dash-page">
         <nav className="dash-breadcrumb" aria-label="Breadcrumb">
           <span>Home</span>
-          <span aria-hidden="true">/</span>
-          <span>Inventory</span>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Equipment</span>
         </nav>

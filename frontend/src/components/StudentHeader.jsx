@@ -1,8 +1,9 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { roleName } from "../auth/access.js";
+import BrandLogo from "./BrandLogo.jsx";
 import NotificationBell from "../notifications/NotificationBell.jsx";
+import UserProfileMenu from "./UserProfileMenu.jsx";
 
 export default function StudentHeader({ active = "catalog" }) {
   const { user, logout } = useAuth();
@@ -19,9 +20,9 @@ export default function StudentHeader({ active = "catalog" }) {
   return (
     <header className="home-header">
       <div className="header-brand">
-        <div className="brand-logo">CG</div>
+        <BrandLogo />
         <div>
-          <h2>Campus Gear</h2>
+          <h2>Cambodia Academy of Digital Technology</h2>
           <p>Equipment Loan System</p>
         </div>
       </div>
@@ -43,13 +44,7 @@ export default function StudentHeader({ active = "catalog" }) {
         {user ? (
           <>
             {canBorrow && <NotificationBell onNavigate={goToRequests} />}
-            <span className="header-profile-text">
-              <strong>{user.fullName}</strong>
-              <small>{roleName(user.role)}</small>
-            </span>
-            <button type="button" className="profile-link profile-logout" onClick={() => logout().catch(() => {})}>
-              Log out
-            </button>
+            <UserProfileMenu user={user} onLogout={() => logout().catch(() => {})} />
           </>
         ) : (
           <>

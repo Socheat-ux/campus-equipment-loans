@@ -231,11 +231,25 @@ test("NotAllowedPage focuses its heading, sets the tab title while shown and res
 });
 
 test("AuthShell gives its heading the ref and a tabindex of -1 only when asked", async () => {
-  const { AuthShell } = await load("frontend/src/auth/AuthUI.jsx");
+  const { AuthShell } = await load("frontend/src/auth/AuthUI.jsx", {
+    "^react-router-dom$": 'export const Link = "Link";',
+  });
   const heading = (props) => [AuthShell({ title: "T", ...props }).props.children.props.children].flat().find((n) => n?.type === "h1");
   const ref = { current: null };
   assert.deepEqual([heading({ headingRef: ref }).props.ref, heading({ headingRef: ref }).props.tabIndex], [ref, -1]);
   assert.equal(heading({}).props.tabIndex, undefined);
+});
+
+test("BrandLogo links back to the home page", async () => {
+  const { default: BrandLogo } = await load("frontend/src/components/BrandLogo.jsx", {
+    "^react-router-dom$": 'export const Link = "Link";',
+  });
+  const logo = BrandLogo({ className: "brand-logo-auth" });
+  assert.equal(logo.type, "Link");
+  assert.equal(logo.props.to, "/");
+  assert.equal(logo.props["aria-label"], "Home");
+  assert.equal(logo.props.className, "brand-logo-link");
+  assert.equal(logo.props.children.props.className, "brand-logo brand-logo-auth");
 });
 
 test("Log out and use another account logs out first, then goes to /login remembering the page; a failed logout stays put", async () => {
@@ -324,12 +338,18 @@ test("DashboardLayout still shows a preview user, the session user, and the righ
   assert.match(await renderLayout({ fullName: "Keo Bopha", role: "faculty" }, { fullName: "Other", role: "admin" }), /Keo Bopha/, "the prop wins");
 });
 
-test("DashboardLayout sidebar drops Loan History, Reports and Settings", async () => {
+test("DashboardLayout sidebar drops old tabs and uses Dashboard for equipment", async () => {
   const html = await renderLayout(undefined, { fullName: "Chan Nita", role: "admin" });
   for (const label of ["Loan History", "Reports", "Settings"]) {
     assert.ok(!html.includes(label), `sidebar still shows ${label}`);
   }
-  for (const label of ["Back to Home", "Dashboard", "Equipment", "Borrow Requests", "Users"]) {
-    assert.ok(html.includes(label), `sidebar is missing ${label}`);
+  assert.ok(!html.includes("<span>Equipment</span>"), "sidebar still shows the Equipment tab");
+  for (const label of ["Back to Home", "Dashboard", "Borrow Requests", "Users"]) {
+    assert.ok(html.includes(`<span>${label}</span>`), `sidebar is missing ${label}`);
   }
+  assert.match(
+    html,
+    /<button(?=[^>]*class="dash-nav-item is-active")(?=[^>]*aria-current="page")[^>]*>[\s\S]*?<span>Dashboard<\/span>/,
+    "Dashboard is the active equipment tab",
+  );
 });

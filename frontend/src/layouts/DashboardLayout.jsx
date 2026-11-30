@@ -1,38 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { roleName } from "../auth/access.js";
 import {
-  ChevronDownIcon,
   DashboardIcon,
-  EquipmentIcon,
   HomeIcon,
-  LogoutIcon,
   MenuIcon,
   ReportsIcon,
   RequestsIcon,
   UsersIcon,
 } from "../components/Icons.jsx";
+import BrandLogo from "../components/BrandLogo.jsx";
+import UserProfileMenu from "../components/UserProfileMenu.jsx";
 import "../dashboard.css";
 
 const NAV_ITEMS = [
   { key: "home", label: "Back to Home", Icon: HomeIcon, to: "/" },
   { key: "dashboard", label: "Dashboard", Icon: DashboardIcon, to: "/dashboard" },
   { key: "overview", label: "Overview", Icon: ReportsIcon, to: "/admin/overview" },
-  { key: "equipment", label: "Equipment", Icon: EquipmentIcon, to: "/dashboard" },
   { key: "requests", label: "Borrow Requests", Icon: RequestsIcon, to: "/admin/requests" },
   { key: "returns", label: "Returns", Icon: RequestsIcon, to: "/admin/returns" },
   { key: "overdue", label: "Overdue Loans", Icon: RequestsIcon, to: "/admin/overdue" },
   { key: "users", label: "Users", Icon: UsersIcon, to: "/users" },
 ];
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("") || "?";
 
 export default function DashboardLayout({ user: userProp, onLogout, children, active }) {
   const { user: sessionUser, logout } = useAuth();
@@ -49,29 +39,10 @@ export default function DashboardLayout({ user: userProp, onLogout, children, ac
           ? "returns"
         : pathname.startsWith("/admin/overdue")
           ? "overdue"
-          : "equipment");
-  const [menuOpen, setMenuOpen] = useState(false);
+          : "dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const accountRef = useRef(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event) => {
-      if (!accountRef.current?.contains(event.target)) setMenuOpen(false);
-    };
-    const onKey = (event) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   const handleLogout = () => {
-    setMenuOpen(false);
     if (onLogout) {
       onLogout();
       return;
@@ -83,11 +54,6 @@ export default function DashboardLayout({ user: userProp, onLogout, children, ac
   return (
     <div className="dashboard">
       <aside className={`dash-sidebar${sidebarOpen ? " is-open" : ""}`}>
-        <div className="dash-brand">
-          <p className="dash-brand-name">CADT</p>
-          <p className="dash-brand-sub">Campus Equipment Loans</p>
-        </div>
-
         <nav className="dash-nav" aria-label="Dashboard navigation">
           {NAV_ITEMS.map(({ key, label, Icon, to }) => {
             const isActive = key === activeKey;
@@ -136,37 +102,13 @@ export default function DashboardLayout({ user: userProp, onLogout, children, ac
           >
             <MenuIcon size={21} />
           </button>
+          <div className="dash-topbar-brand">
+            <BrandLogo className="brand-logo-dash" />
+            <span>Campus Equipment Loans</span>
+          </div>
           <div className="dash-topbar-spacer" />
 
-          <div className="dash-account" ref={accountRef}>
-            <button
-              type="button"
-              className="dash-account-btn"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <span className="dash-avatar">{initials(user.fullName)}</span>
-              <span className="dash-account-text">
-                <strong>{user.fullName}</strong>
-                <span>{roleName(user.role)}</span>
-              </span>
-              <ChevronDownIcon size={16} />
-            </button>
-
-            {menuOpen && (
-              <div className="dash-menu" role="menu">
-                <div className="dash-menu-user">
-                  <strong>{user.fullName}</strong>
-                  <span>{roleName(user.role)}</span>
-                </div>
-                <button type="button" role="menuitem" onClick={handleLogout}>
-                  <LogoutIcon size={17} />
-                  Log out
-                </button>
-              </div>
-            )}
-          </div>
+          {(user?.fullName || user?.role) && <UserProfileMenu user={user} onLogout={handleLogout} />}
         </header>
 
         <main className="dash-main">{children}</main>
