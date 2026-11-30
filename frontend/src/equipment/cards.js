@@ -1,4 +1,4 @@
-import { BORROW_MAX_DAYS } from "../../../shared/rules.js";
+import { BORROW_MAX_DAYS, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
 
 export const CATEGORY_IMAGES = {
   Laptop: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800",
@@ -20,7 +20,9 @@ export function asCard(item) {
     description: `${item.category} equipment available for student borrowing.`,
     assetId: item.assetId ?? item.asset_id,
     location: typeof item.location === "string" ? item.location.trim() : "",
-    available: item.available > 0,
+    available: item.available > 0 && (item.status ?? "AVAILABLE") === "AVAILABLE",
+    equipmentStatus: item.status ?? "AVAILABLE",
+    equipmentStatusLabel: EQUIPMENT_STATUS_LABELS[item.status ?? "AVAILABLE"],
     stock: item.available,
     total: item.quantity,
     maxDays: BORROW_MAX_DAYS,

@@ -723,6 +723,29 @@
 .dash-review-dialog .dash-drawer-head { padding: 22px 24px 16px; }
 .dash-review-dialog .dash-drawer-body { padding: 8px 24px 24px; }
 .dash-review-dialog .dash-drawer-foot { padding: 14px 24px; }
+.dash-return-dialog { width: min(560px, 100%); }
+.dash-return-dialog .dash-drawer-body { max-height: 70vh; }
+.return-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--dash-text);
+  background: #fbfdff;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+}
+.return-accessories {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 14px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+}
+.return-accessories legend { padding: 0 6px; font-size: 0.82rem; font-weight: 700; color: var(--dash-navy); }
+.return-accessories label { display: flex; align-items: center; gap: 9px; color: var(--dash-text); font-size: 0.85rem; }
+.return-accessories input { accent-color: var(--dash-navy); }
 .dash-role-dialog { width: min(420px, 100%); }
 .dash-role-dialog .field label { display: block; margin-bottom: 7px; font-size: 0.82rem; font-weight: 700; color: var(--dash-navy); }
 .dash-role-dialog select {

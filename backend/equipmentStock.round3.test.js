@@ -176,8 +176,8 @@ test("the edit page, the drawer and the request pill show stock from the item, a
     "auth/AuthUI[.]jsx$": AUTH_UI,
     "equipment/api[.]js$": "export const getEquipment = 0; export const updateEquipment = async () => globalThis.__U.saved;",
   });
-  // slots: loaded, name, category, quantity, onLoan
-  globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "3", 4: 2 }, saved: { name: "Shure mic", quantity: 5, available: 5 } };
+  // slots: loaded, name, category, quantity, accessories, status, onLoan
+  globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "3", 6: 2 }, saved: { name: "Shure mic", quantity: 5, available: 5 } };
   let tree = draw(edit, {});
   assert.equal(quantityHint(tree), "2 on loan. Total must be 2 or more.");
   const form = [...walk(tree)].find((n) => n.type === "form");
@@ -216,7 +216,7 @@ test("after a refused save the edit page refreshes its on-loan hint and the draw
     "equipment/api[.]js$": `export const getEquipment = async () => globalThis.__U.fresh;
       export const updateEquipment = async () => { throw Object.assign(new Error("Please fix the fields below."), { status: 400, fields: { quantity: "Total cannot be lower than the 3 items on loan." } }); };`,
   });
-  globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "1", 4: 1 }, fresh: { quantity: 4, available: 1 } };
+  globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "1", 6: 1 }, fresh: { quantity: 4, available: 1 } };
   assert.equal(quantityHint(draw(edit, {})), "1 on loan. Total must be 1 or more.");
   const form = [...walk(draw(edit, {}))].find((n) => n.type === "form");
   await form.props.onSubmit({ preventDefault() {} });
@@ -230,7 +230,7 @@ test("after a refused save the edit page refreshes its on-loan hint and the draw
     "Icons[.]jsx$": "export const CloseIcon = 0;",
   });
   const item = { id: 1, name: "Shure mic", category: "Audio", quantity: 4, available: 1 };
-  // slots: name, category, quantity, fields
-  globalThis.__U = { state: { 3: { quantity: "Total cannot be lower than the 3 items on loan." } } };
+  // slots: name, category, quantity, accessories, status, fields
+  globalThis.__U = { state: { 5: { quantity: "Total cannot be lower than the 3 items on loan." } } };
   assert.equal(quantityHint(draw(drawer, { mode: "edit", item, onClose() {}, onSave() {} })), undefined);
 });

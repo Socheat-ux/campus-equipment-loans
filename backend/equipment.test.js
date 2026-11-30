@@ -72,6 +72,8 @@ test("equipment reads are public, writes are administrator-only, and each field 
     available: 2,
     assetId: stored.asset_id,
     location: stored.location,
+    accessories: [],
+    status: "AVAILABLE",
   });
 
   assert.equal((await call("GET", `/api/equipment/${item.id}`, undefined, adminCookie)).status, 200);
@@ -101,6 +103,8 @@ test("equipment reads are public, writes are administrator-only, and each field 
     available: 0,
     assetId: stored.asset_id,
     location: stored.location,
+    accessories: [],
+    status: "AVAILABLE",
   });
 
   const list = await call("GET", "/api/equipment", undefined, adminCookie);
@@ -113,6 +117,8 @@ test("equipment reads are public, writes are administrator-only, and each field 
       available: 0,
       assetId: stored.asset_id,
       location: stored.location,
+      accessories: [],
+      status: "AVAILABLE",
     },
   ]);
 });

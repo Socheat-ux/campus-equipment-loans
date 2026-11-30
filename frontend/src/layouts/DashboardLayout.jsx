@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { key: "overview", label: "Overview", Icon: ReportsIcon, to: "/admin/overview" },
   { key: "equipment", label: "Equipment", Icon: EquipmentIcon, to: "/dashboard" },
   { key: "requests", label: "Borrow Requests", Icon: RequestsIcon, to: "/admin/requests" },
+  { key: "returns", label: "Returns", Icon: RequestsIcon, to: "/admin/returns" },
   { key: "overdue", label: "Overdue Loans", Icon: RequestsIcon, to: "/admin/overdue" },
   { key: "users", label: "Users", Icon: UsersIcon, to: "/users" },
 ];
@@ -44,6 +45,8 @@ export default function DashboardLayout({ user: userProp, onLogout, children, ac
       ? "overview"
       : pathname.startsWith("/admin/requests")
         ? "requests"
+        : pathname.startsWith("/admin/returns")
+          ? "returns"
         : pathname.startsWith("/admin/overdue")
           ? "overdue"
           : "equipment");

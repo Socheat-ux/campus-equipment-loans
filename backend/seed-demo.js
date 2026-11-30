@@ -120,7 +120,7 @@ export async function seedDemo(db, password, today = todayISO()) {
       );
     }
     // Every table that references users or equipment is listed, so CASCADE is not needed.
-    await tx.exec("TRUNCATE notifications, borrow_requests, sessions, equipment, users RESTART IDENTITY");
+    await tx.exec("TRUNCATE return_records, email_logs, notifications, borrow_requests, sessions, equipment, users RESTART IDENTITY");
 
     const joined = addDaysISO(today, -30);
     const userIds = {};
@@ -167,6 +167,14 @@ export async function seedDemo(db, password, today = todayISO()) {
         )
         .run(itemIds[r.item], userIds[r.who], from, to, r.purpose, r.status, r.returnedAt, r.at,
           r.by ? userIds[r.by] : null, r.decidedAt, r.reason ?? null);
+
+      if (r.status === "returned") {
+        await tx.prepare(`
+          INSERT INTO return_records
+            (request_id, returned_at, condition, accessories_returned, accessories_missing, notes, processed_by, equipment_status, created_at, updated_at)
+          VALUES (?, ?, 'GOOD', '[]'::jsonb, '[]'::jsonb, NULL, ?, 'AVAILABLE', ?, ?)
+        `).run(id, r.returnedAt, r.by ? userIds[r.by] : null, r.returnedAt, r.returnedAt);
+      }
 
       const note = (when, type, message, extra) => notices.push({ at: when, userId: userIds[r.who], type, message, requestId: id, ...extra });
       note(r.at, "request_submitted", MESSAGES.submitted(r.item));

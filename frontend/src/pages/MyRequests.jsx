@@ -6,6 +6,7 @@ import { listBorrowRequests, cancelBorrowRequest } from "../borrowRequests/api.j
 import { formatDate } from "../equipment/cards.js";
 import { ErrorText } from "../auth/AuthUI.jsx";
 import { CheckCircleIcon } from "../components/Icons.jsx";
+import { CONDITION_LABELS, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
 
 export default function MyRequests() {
   const location = useLocation();
@@ -162,7 +163,15 @@ export default function MyRequests() {
                           Pick up at {request.equipmentLocation} on {formatDate(request.borrowDate)}. {remainingTime(request.returnDate)}
                         </small>
                       )}
-                      {request.status === "returned" && request.returnedAt && <small className="request-status-note">Returned on {formatDate(request.returnedAt.slice(0, 10))}.</small>}
+                      {request.status === "returned" && request.returnedAt && <small className="request-status-note">Returned on {formatReturnTimestamp(request.returnedAt)}.</small>}
+                      {request.returnCondition && (
+                        <div className="request-return-details">
+                          <small>Condition: {CONDITION_LABELS[request.returnCondition]}</small>
+                          <small>Equipment status: {EQUIPMENT_STATUS_LABELS[request.equipmentStatus]}</small>
+                          {request.accessoriesMissing?.length > 0 && <small>Missing accessories: {request.accessoriesMissing.join(", ")}</small>}
+                          {request.inspectionNotes && <small>Inspection notes: {request.inspectionNotes}</small>}
+                        </div>
+                      )}
                       {request.status === "rejected" && request.decisionReason && (
                         <small className="request-status-note">Reason: {request.decisionReason}</small>
                       )}
@@ -230,4 +239,14 @@ function remainingTime(returnDate) {
   if (days < 0) return `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}.`;
   if (days === 0) return "Due today.";
   return `${days} ${days === 1 ? "day" : "days"} remaining.`;
+}
+
+function formatReturnTimestamp(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: "Asia/Phnom_Penh",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }

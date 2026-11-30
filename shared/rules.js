@@ -51,6 +51,28 @@ export const EQUIPMENT_CATEGORIES = [
 ];
 
 export const EQUIPMENT_NAME_MAX = 100;
+export const EQUIPMENT_ACCESSORY_MAX = 40;
+export const EQUIPMENT_ACCESSORY_NAME_MAX = 80;
+export const EQUIPMENT_STATUSES = ["AVAILABLE", "MAINTENANCE", "INSPECTION_REQUIRED"];
+export const RETURN_CONDITIONS = ["GOOD", "MINOR_DAMAGE", "DAMAGED", "MISSING_ACCESSORIES"];
+export const EQUIPMENT_STATUS_BY_CONDITION = {
+  GOOD: "AVAILABLE",
+  MINOR_DAMAGE: "MAINTENANCE",
+  DAMAGED: "MAINTENANCE",
+  MISSING_ACCESSORIES: "INSPECTION_REQUIRED",
+};
+
+export const CONDITION_LABELS = {
+  GOOD: "Good",
+  MINOR_DAMAGE: "Minor damage",
+  DAMAGED: "Damaged",
+  MISSING_ACCESSORIES: "Missing accessories",
+};
+export const EQUIPMENT_STATUS_LABELS = {
+  AVAILABLE: "Available",
+  MAINTENANCE: "Maintenance",
+  INSPECTION_REQUIRED: "Inspection required",
+};
 
 // Postgres text cannot hold NUL, and other control characters only garble the page. Multi-line text (purpose, reasons)
 // may still use tab, newline and carriage return.
@@ -161,6 +183,13 @@ export function equipmentInput(body) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const category = typeof body?.category === "string" ? body.category : "";
   const quantity = body?.quantity === null || body?.quantity === undefined ? "" : body.quantity;
+  const rawAccessories = Array.isArray(body?.accessories)
+    ? body.accessories
+    : typeof body?.accessories === "string"
+      ? body.accessories.split("\n")
+      : [];
+  const accessories = rawAccessories.filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim());
+  const status = body?.status === undefined || body?.status === null || body.status === "" ? "AVAILABLE" : body.status;
 
   const fields = {};
   const nameError = equipmentNameError(name);
@@ -169,9 +198,59 @@ export function equipmentInput(body) {
   if (nameError) fields.name = nameError;
   if (categoryError) fields.category = categoryError;
   if (quantityError) fields.quantity = quantityError;
+  if (
+    (body?.accessories !== undefined && body?.accessories !== null && !Array.isArray(body.accessories) && typeof body.accessories !== "string") ||
+    rawAccessories.length > EQUIPMENT_ACCESSORY_MAX ||
+    rawAccessories.some((item) => typeof item !== "string" || item.trim().length > EQUIPMENT_ACCESSORY_NAME_MAX || CONTROL_OR_BREAK.test(item.trim())) ||
+    new Set(accessories.map((item) => item.toLocaleLowerCase())).size !== accessories.length
+  ) {
+    fields.accessories = `Enter up to ${EQUIPMENT_ACCESSORY_MAX} unique accessory names, ${EQUIPMENT_ACCESSORY_NAME_MAX} characters or fewer each.`;
+  }
+  if (!EQUIPMENT_STATUSES.includes(status)) fields.status = "Choose an equipment status.";
 
   return {
     fields,
-    value: { name, category, quantity: Number.isInteger(Number(quantity)) ? Number(quantity) : null },
+    value: {
+      name,
+      category,
+      quantity: Number.isInteger(Number(quantity)) ? Number(quantity) : null,
+      accessories,
+      status: EQUIPMENT_STATUSES.includes(status) ? status : null,
+    },
+  };
+}
+
+export function returnInspectionInput(body, expectedAccessories = []) {
+  const fields = {};
+  const condition = body?.condition;
+  if (!RETURN_CONDITIONS.includes(condition)) fields.condition = "Choose a valid equipment condition.";
+  const rawReturned = body?.accessoriesReturned;
+  const accessoriesReturned = Array.isArray(rawReturned) ? rawReturned : [];
+  if (
+    !Array.isArray(rawReturned) ||
+    accessoriesReturned.length > EQUIPMENT_ACCESSORY_MAX ||
+    accessoriesReturned.some((item) => typeof item !== "string") ||
+    new Set(accessoriesReturned).size !== accessoriesReturned.length ||
+    accessoriesReturned.some((item) => !expectedAccessories.includes(item))
+  ) {
+    fields.accessoriesReturned = "Choose only the listed accessories, without duplicates.";
+  }
+  const notesRaw = body?.notes;
+  const notes = typeof notesRaw === "string" ? notesRaw.trim() : "";
+  if (notesRaw !== undefined && notesRaw !== null && typeof notesRaw !== "string") fields.notes = "Inspection notes must be text.";
+  else if (notes.length > 1000) fields.notes = "Inspection notes must be 1,000 characters or fewer.";
+  else if (hasControlChars(notes)) fields.notes = "Inspection notes cannot contain control characters.";
+
+  const returned = accessoriesReturned.filter((item) => expectedAccessories.includes(item));
+  const missing = expectedAccessories.filter((item) => !returned.includes(item));
+  if (condition === "MISSING_ACCESSORIES" && missing.length === 0) {
+    fields.accessoriesReturned = "Mark at least one accessory as missing for this condition.";
+  }
+  if (condition === "GOOD" && missing.length > 0) {
+    fields.accessoriesReturned = "Mark every listed accessory as returned for good condition.";
+  }
+  return {
+    fields,
+    value: { condition, accessoriesReturned: returned, accessoriesMissing: missing, notes: notes || null },
   };
 }

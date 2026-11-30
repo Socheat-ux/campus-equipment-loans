@@ -7,8 +7,17 @@ import { borrowRequestInput, todayISO } from "../shared/rules.js";
 const selectColumns = `
   SELECT r.id, r.equipment_id, e.name AS equipment_name, e.category AS equipment_category,
          e.location AS equipment_location,
-         r.user_id, r.borrow_date, r.return_date, r.purpose, r.status, r.created_at, r.decision_reason, r.returned_at
-  FROM borrow_requests r JOIN equipment e ON e.id = r.equipment_id`;
+         r.user_id, r.borrow_date, r.return_date, r.purpose, r.status, r.created_at, r.decision_reason, r.returned_at,
+         rr.id AS return_record_id, rr.condition AS return_condition,
+         rr.equipment_status AS return_equipment_status, rr.accessories_returned, rr.accessories_missing,
+         rr.notes AS return_notes
+  FROM borrow_requests r JOIN equipment e ON e.id = r.equipment_id
+  LEFT JOIN return_records rr ON rr.request_id = r.id`;
+
+const jsonArray = (value) => {
+  if (Array.isArray(value)) return value;
+  try { const parsed = JSON.parse(value ?? "[]"); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+};
 
 const asRequest = (row) => ({
   id: row.id,
@@ -24,6 +33,13 @@ const asRequest = (row) => ({
   createdAt: row.created_at,
   decisionReason: row.decision_reason,
   returnedAt: row.returned_at,
+  ...(row.return_record_id ? {
+    returnCondition: row.return_condition,
+    equipmentStatus: row.return_equipment_status,
+    accessoriesReturned: jsonArray(row.accessories_returned),
+    accessoriesMissing: jsonArray(row.accessories_missing),
+    inspectionNotes: row.return_notes,
+  } : {}),
 });
 
 export function borrowRequestsRouter(db) {
@@ -75,14 +91,14 @@ export function borrowRequestsRouter(db) {
     if (Object.keys(fields).length) return res.status(400).json({ error: "Please fix the fields below.", fields });
 
     const equipment = !isId(value.equipmentId) ? undefined : await db
-      .prepare("SELECT id, name, available FROM equipment WHERE id = ?")
+      .prepare("SELECT id, name, available, status FROM equipment WHERE id = ?")
       .get(value.equipmentId);
     if (!equipment) return res.status(404).json({ error: "Equipment not found." });
     // The pre-check gives the usual answer; the borrow_requests_one_pending index settles two requests that race past it.
     const existing = await findPending(req.user.id, equipment.id);
     if (existing) return duplicate(res, equipment, existing);
 
-    if (equipment.available < 1) {
+    if (equipment.available < 1 || equipment.status !== "AVAILABLE") {
       return res.status(400).json({
         error: "This item is no longer available.",
         fields: { equipmentId: "This item is no longer available." },
