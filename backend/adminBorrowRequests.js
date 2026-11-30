@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAdmin } from "./auth.js";
 import { isId, withTransaction } from "./db.js";
 import { notify } from "./notifications.js";
-import { addDaysISO, BORROW_MAX_DAYS, EQUIPMENT_STATUS_BY_CONDITION, hasControlChars, parseISODate, rejectionReasonError, returnInspectionInput, todayISO } from "../shared/rules.js";
+import { addDaysISO, BORROW_MAX_DAYS, CONDITION_LABELS, EQUIPMENT_STATUS_BY_CONDITION, hasControlChars, parseISODate, rejectionReasonError, returnInspectionInput, todayISO } from "../shared/rules.js";
 
 // Approving after the start date would create a loan that is already late, so the admin rejects instead.
 const START_PASSED = "The start date has passed. Reject this request so the student can send a new one.";
@@ -149,6 +149,8 @@ const CSV_COLUMNS = [
   ["Due date", (r) => r.returnDate],
   ["Returned date", (r) => phnomPenhDateTime(r.returnedAt)],
   ["Status", (r) => r.status],
+  // From the return inspection (SCRUM-26); empty for loans that are not back yet.
+  ["Condition", (r) => (r.returnRecord ? CONDITION_LABELS[r.returnRecord.condition] ?? r.returnRecord.condition : "")],
 ];
 
 export function adminBorrowRequestsRouter(db) {
