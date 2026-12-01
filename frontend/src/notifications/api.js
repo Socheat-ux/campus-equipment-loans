@@ -20,7 +20,8 @@ async function request(path, body) {
   return data;
 }
 
-export const listNotifications = () => request("/");
+// No trailing slash: Vercel's /api/:path* rewrite does not match /api/notifications/ (trailing slash) and would serve index.html instead.
+export const listNotifications = () => request("");
 // Pass a list of ids, or "all" with the newest id the user has seen, so later arrivals stay unread.
 export const markNotificationsRead = (ids, upTo) => request("/read", ids === "all" ? { all: true, upTo } : { ids });
 export const markNotificationRead = (id) => request(`/${encodeURIComponent(id)}/read`, {});

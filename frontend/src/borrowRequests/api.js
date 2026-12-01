@@ -23,10 +23,11 @@ async function request(path, { method = "GET", body } = {}) {
   return data;
 }
 
-export const listBorrowRequests = () => request("/").then((data) => data.requests);
+// No trailing slash: Vercel's /api/:path* rewrite does not match /api/borrow-requests/ (trailing slash) and would serve index.html instead.
+export const listBorrowRequests = () => request("").then((data) => data.requests);
 export const getBorrowRequest = (id) =>
   request(`/${encodeURIComponent(id)}`).then((data) => data.request);
 export const createBorrowRequest = (input) =>
-  request("/", { method: "POST", body: input }).then((data) => data.request);
+  request("", { method: "POST", body: input }).then((data) => data.request);
 export const cancelBorrowRequest = (id, reason) =>
   request(`/${encodeURIComponent(id)}/cancel`, { method: "POST", body: { reason } }).then((data) => data.request);
