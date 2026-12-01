@@ -89,6 +89,7 @@ test("the card's steps end with 3 owned and 3 available after the return", async
     location: stored.location,
     accessories: [],
     status: "AVAILABLE",
+    imageUrl: null,
   });
 
   await giveBack(loan);

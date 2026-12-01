@@ -174,7 +174,7 @@ test("the edit page, the drawer and the request pill show stock from the item, a
   const edit = await loadPage("frontend/src/pages/EquipmentEdit.jsx", {
     "react-router-dom$": `export const Link = 0; export const useParams = () => ({ id: "7" });`,
     "auth/AuthUI[.]jsx$": AUTH_UI,
-    "equipment/api[.]js$": "export const getEquipment = 0; export const updateEquipment = async () => globalThis.__U.saved;",
+    "equipment/api[.]js$": "export const applyPhoto = 0; export const getEquipment = 0; export const updateEquipment = async () => globalThis.__U.saved;",
   });
   // slots: loaded, name, category, quantity, accessories, status, onLoan
   globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "3", 6: 2 }, saved: { name: "Shure mic", quantity: 5, available: 5 } };
@@ -198,7 +198,7 @@ test("the edit page, the drawer and the request pill show stock from the item, a
   const request = await loadPage("frontend/src/pages/BorrowRequestNew.jsx", {
     "react-router-dom$": `export const Link = 0; export const useNavigate = () => () => {}; export const useSearchParams = () => [new URLSearchParams("equipmentId=2")];`,
     "components/StudentHeader[.]jsx$": "export default 0;",
-    "equipment/api[.]js$": "export const getEquipment = 0;",
+    "equipment/api[.]js$": "export const applyPhoto = 0; export const getEquipment = 0;",
     "borrowRequests/api[.]js$": "export const createBorrowRequest = 0;",
     "auth/AuthUI[.]jsx$": "export const ErrorText = 0;",
   });
@@ -213,7 +213,7 @@ test("after a refused save the edit page refreshes its on-loan hint and the draw
   const edit = await loadPage("frontend/src/pages/EquipmentEdit.jsx", {
     "react-router-dom$": `export const Link = 0; export const useParams = () => ({ id: "7" });`,
     "auth/AuthUI[.]jsx$": AUTH_UI,
-    "equipment/api[.]js$": `export const getEquipment = async () => globalThis.__U.fresh;
+    "equipment/api[.]js$": `export const applyPhoto = 0; export const getEquipment = async () => globalThis.__U.fresh;
       export const updateEquipment = async () => { throw Object.assign(new Error("Please fix the fields below."), { status: 400, fields: { quantity: "Total cannot be lower than the 3 items on loan." } }); };`,
   });
   globalThis.__U = { state: { 0: true, 1: "Shure mic", 2: "Audio", 3: "1", 6: 1 }, fresh: { quantity: 4, available: 1 } };

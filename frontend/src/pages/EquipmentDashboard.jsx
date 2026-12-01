@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createEquipment, deleteEquipment, listEquipment, updateEquipment } from "../equipment/api.js";
+import { applyPhoto, createEquipment, deleteEquipment, listEquipment, updateEquipment } from "../equipment/api.js";
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import DashboardLayout from "../layouts/DashboardLayout.jsx";
@@ -128,20 +128,34 @@ export default function EquipmentDashboard({ initialEquipment, user: userProp, o
   const categoryCount = new Set(items.map((item) => item.category)).size;
 
   // Throws on a server error so the drawer can show it and stay open.
-  async function handleSave(values, mode) {
+  async function handleSave(values, mode, photo) {
+    let photoError = "";
+    // The item is saved before its photo, so a failed photo keeps the item and only changes the toast.
+    const withPhoto = async (saved) => {
+      try {
+        return await applyPhoto(saved, photo);
+      } catch (err) {
+        photoError = err.message;
+        return saved;
+      }
+    };
     if (mode === "edit" && drawer?.item) {
       const onLoan = drawer.item.quantity - drawer.item.available;
       const saved = preview
         ? { ...drawer.item, ...values, available: values.status === "AVAILABLE" ? values.quantity - onLoan : 0 }
-        : await updateEquipment(drawer.item.id, values);
+        : await withPhoto(await updateEquipment(drawer.item.id, values));
       setItems((previous) => previous.map((item) => (item.id === saved.id ? saved : item)));
-      setToast({ type: "success", message: "Equipment updated successfully." });
+      setToast(photoError
+        ? { type: "error", message: `Changes were saved, but the photo was not updated: ${photoError}` }
+        : { type: "success", message: "Equipment updated successfully." });
     } else {
       const nextId = items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-      const saved = preview ? { id: nextId, ...values, available: values.status === "AVAILABLE" ? values.quantity : 0 } : await createEquipment(values);
+      const saved = preview ? { id: nextId, ...values, available: values.status === "AVAILABLE" ? values.quantity : 0 } : await withPhoto(await createEquipment(values));
       setItems((previous) => [saved, ...previous]);
       setPage(1);
-      setToast({ type: "success", message: `“${values.name}” was added to the catalogue.` });
+      setToast(photoError
+        ? { type: "error", message: `“${values.name}” was added without its photo: ${photoError} Edit it to try again.` }
+        : { type: "success", message: `“${values.name}” was added to the catalogue.` });
     }
     setDrawer(null);
   }

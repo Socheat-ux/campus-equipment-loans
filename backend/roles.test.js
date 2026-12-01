@@ -18,6 +18,9 @@ const ROUTES = [
   ["GET", "/api/auth/me", "signed-in"],
   ["GET", "/api/equipment", "public"],
   ["GET", "/api/equipment/1", "public"],
+  ["GET", "/api/equipment/1/image", "public"],
+  ["PUT", "/api/equipment/1/image", "admin"],
+  ["DELETE", "/api/equipment/1/image", "admin"],
   ["POST", "/api/equipment", "admin"],
   ["PUT", "/api/equipment/1", "admin"],
   ["DELETE", "/api/equipment/1", "admin"],
@@ -116,6 +119,10 @@ test("every API route is listed, and each one lets in exactly the roles it shoul
          VALUES (2, 1, (SELECT id FROM users WHERE role = 'student'), '2026-01-01', '2026-01-08', 'returned')
          ON CONFLICT DO NOTHING`,
       ).run();
+    },
+    // The photo route answers 404 without a photo, which would look like a misspelt route.
+    "/api/equipment/1/image": async () => {
+      await db.prepare("INSERT INTO equipment_images (equipment_id, mime, data) VALUES (1, 'image/png', ?) ON CONFLICT DO NOTHING").run(Buffer.from("x"));
     },
     "/api/borrow-requests/1": async (who) => {
       if (who !== "student" && who !== "faculty") return; // guests and administrators never reach the handler

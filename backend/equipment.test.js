@@ -74,6 +74,7 @@ test("equipment reads are public, writes are administrator-only, and each field 
     location: stored.location,
     accessories: [],
     status: "AVAILABLE",
+    imageUrl: null,
   });
 
   assert.equal((await call("GET", `/api/equipment/${item.id}`, undefined, adminCookie)).status, 200);
@@ -105,6 +106,7 @@ test("equipment reads are public, writes are administrator-only, and each field 
     location: stored.location,
     accessories: [],
     status: "AVAILABLE",
+    imageUrl: null,
   });
 
   const list = await call("GET", "/api/equipment", undefined, adminCookie);
@@ -119,6 +121,7 @@ test("equipment reads are public, writes are administrator-only, and each field 
       location: stored.location,
       accessories: [],
       status: "AVAILABLE",
+      imageUrl: null,
     },
   ]);
 });

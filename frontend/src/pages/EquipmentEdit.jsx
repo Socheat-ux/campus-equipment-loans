@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { AuthShell, Field, SelectField, ErrorText, SuccessText } from "../auth/AuthUI.jsx";
-import { getEquipment, updateEquipment } from "../equipment/api.js";
+import { applyPhoto, getEquipment, updateEquipment } from "../equipment/api.js";
+import PhotoField from "../components/equipment/PhotoField.jsx";
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS, EQUIPMENT_STATUSES, equipmentInput } from "../../../shared/rules.js";
 
 export default function EquipmentEdit({ preview = false }) {
@@ -14,6 +15,9 @@ export default function EquipmentEdit({ preview = false }) {
   const [accessories, setAccessories] = useState("");
   const [status, setStatus] = useState("AVAILABLE");
   const [onLoan, setOnLoan] = useState(0);
+  const [imageUrl, setImageUrl] = useState(null);
+  const [photo, setPhoto] = useState({ file: null, remove: false });
+  const [photoKey, setPhotoKey] = useState(0); // a new key clears the file input after a save
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
   const [success, setSuccess] = useState(false);
@@ -40,6 +44,7 @@ export default function EquipmentEdit({ preview = false }) {
         setAccessories((item.accessories ?? []).join("\n"));
         setStatus(item.status ?? "AVAILABLE");
         setOnLoan(item.quantity - item.available);
+        setImageUrl(item.imageUrl ?? null);
         setLoaded(true);
       })
       .catch((err) => {
@@ -78,6 +83,19 @@ export default function EquipmentEdit({ preview = false }) {
       setName(item.name);
       setQuantity(String(item.quantity));
       setOnLoan(item.quantity - item.available);
+      // The changes are saved at this point, so a failed photo is reported on its own.
+      let final = item;
+      if (photo.file || photo.remove) {
+        try {
+          final = await applyPhoto(item, photo);
+        } catch (err) {
+          return setError(`The changes were saved, but the photo was not updated: ${err.message}`);
+        } finally {
+          setPhoto({ file: null, remove: false });
+          setPhotoKey((n) => n + 1);
+        }
+      }
+      setImageUrl(final.imageUrl ?? null);
       setSuccess(true);
     } catch (err) {
       setError(err.message);
@@ -168,6 +186,7 @@ export default function EquipmentEdit({ preview = false }) {
         >
           {EQUIPMENT_STATUSES.map((value) => <option key={value} value={value}>{EQUIPMENT_STATUS_LABELS[value]}</option>)}
         </SelectField>
+        <PhotoField key={photoKey} photo={photo} onChange={setPhoto} currentUrl={imageUrl} errorId={shown} />
         <ErrorText id={errorId}>{error}</ErrorText>
         <SuccessText>{success && "Changes saved."}</SuccessText>
         <button className="btn-primary" type="submit" disabled={busy}>
