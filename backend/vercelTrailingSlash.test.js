@@ -16,8 +16,9 @@ test("no frontend API call ends in a trailing slash", () => {
   const offenders = [];
   for (const file of files(SRC)) {
     const text = readFileSync(file, "utf8");
-    // request("/") or request("/", ...) builds "/api/<thing>/"; so does a literal "/api/<thing>/" followed by a quote or "?".
-    for (const m of text.matchAll(/request\(\s*["'`]\/["'`]|["'`]\/api\/[a-z-]+(?:\/[a-z-]+)*\/["'`?]/g)) offenders.push(`${file}: ${m[0]}`);
+    // request("/"), request("/", ...) and request(`/?status=...`) build "/api/<thing>/"; so does a literal "/api/<thing>/"
+    // followed by a quote or "?".
+    for (const m of text.matchAll(/request\(\s*["'`]\/(?:["'`]|\?)|["'`]\/api\/[a-z-]+(?:\/[a-z-]+)*\/["'`?]/g)) offenders.push(`${file}: ${m[0]}`);
   }
   assert.deepEqual(offenders, []);
 });
