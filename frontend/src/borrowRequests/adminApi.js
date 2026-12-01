@@ -22,7 +22,8 @@ async function request(path, { method = "GET", body } = {}) {
 }
 
 export const listAdminBorrowRequests = (status, due) =>
-  request(`/?status=${encodeURIComponent(status)}${due ? `&due=${encodeURIComponent(due)}` : ""}`).then((data) => data);
+  // No slash before "?": Vercel's /api/:path* rewrite does not forward a trailing slash and would serve index.html.
+  request(`?status=${encodeURIComponent(status)}${due ? `&due=${encodeURIComponent(due)}` : ""}`).then((data) => data);
 export const approveBorrowRequest = (id) =>
   request(`/${encodeURIComponent(id)}/approve`, { method: "POST", body: {} }).then((data) => data.request);
 export const rejectBorrowRequest = (id, reason) =>
