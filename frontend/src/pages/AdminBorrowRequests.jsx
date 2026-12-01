@@ -287,9 +287,7 @@ export default function AdminBorrowRequests() {
                             </div>
                           ) : request.status === "approved" ? (
                             <div className="dash-request-actions">
-                              <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => openReturn(request)}>
-                                Record return
-                              </button>
+                              {/* Same order as pending rows: the secondary action first, the main action on the right. */}
                               <button
                                 type="button"
                                 className="dash-reject-btn"
@@ -302,6 +300,9 @@ export default function AdminBorrowRequests() {
                                 }}
                               >
                                 Cancel
+                              </button>
+                              <button type="button" className="btn-primary dash-save-btn" disabled={busy} onClick={() => openReturn(request)}>
+                                Record return
                               </button>
                             </div>
                           ) : request.status === "rejected" && request.decisionReason ? (
