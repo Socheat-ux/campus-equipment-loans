@@ -16,7 +16,7 @@ export function asCard(item) {
     id: item.id,
     name: item.name,
     category: item.category,
-    image: CATEGORY_IMAGES[item.category] ?? CATEGORY_IMAGES.Other,
+    image: item.imageUrl ?? item.image_url ?? CATEGORY_IMAGES[item.category] ?? CATEGORY_IMAGES.Other,
     description: `${item.category} equipment available for student borrowing.`,
     assetId: item.assetId ?? item.asset_id,
     location: typeof item.location === "string" ? item.location.trim() : "",

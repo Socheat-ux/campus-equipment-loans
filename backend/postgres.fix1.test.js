@@ -304,7 +304,7 @@ test("row level security is on for every table, works twice on the same folder, 
   const db = await openDb(folder); // the schema runs again over the existing tables
   t.after(() => db.close());
 
-  const names = ["users", "sessions", "equipment", "borrow_requests", "notifications", "return_records", "email_logs"];
+  const names = ["users", "sessions", "equipment", "borrow_requests", "notifications", "return_records", "email_logs", "equipment_images"];
   const flags = await db.prepare("SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY relname").all();
   assert.deepEqual(flags.map((f) => f.relname), [...names].sort());
   assert.ok(flags.every((f) => f.relrowsecurity === true), JSON.stringify(flags));

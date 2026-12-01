@@ -1324,3 +1324,7 @@ a.btn-primary { display: grid; place-items: center; text-decoration: none; }
     max-height: calc(100dvh - var(--notif-top, 64px) - 12px);
   }
 }
+
+input[type="file"] { height: auto; padding: 10px 14px; }
+.photo-preview { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.photo-preview img { width: 120px; height: 90px; object-fit: cover; border: 1px solid #c4d4ec; border-radius: 10px; }

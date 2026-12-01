@@ -132,7 +132,7 @@ export async function seedDemo(db, password, today = todayISO()) {
       );
     }
     // Every table that references users or equipment is listed, so CASCADE is not needed.
-    await tx.exec("TRUNCATE return_records, email_logs, notifications, borrow_requests, sessions, equipment, users RESTART IDENTITY");
+    await tx.exec("TRUNCATE return_records, email_logs, notifications, borrow_requests, sessions, equipment_images, equipment, users RESTART IDENTITY");
 
     const joined = addDaysISO(today, -30);
     const userIds = {};

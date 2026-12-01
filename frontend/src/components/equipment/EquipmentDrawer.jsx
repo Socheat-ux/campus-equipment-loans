@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { ErrorText, Field, SelectField } from "../../auth/AuthUI.jsx";
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUS_LABELS, EQUIPMENT_STATUSES, equipmentInput } from "../../../../shared/rules.js";
 import { CloseIcon } from "../Icons.jsx";
+import PhotoField from "./PhotoField.jsx";
 
 export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
   const editing = mode === "edit";
@@ -14,6 +15,7 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
   const [fields, setFields] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState({ file: null, remove: false });
   const onLoan = editing && item ? item.quantity - item.available : 0;
   const errorId = useId();
   const shown = error ? errorId : undefined;
@@ -42,7 +44,7 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
     if (Object.keys(check.fields).length) return setError("Please fix the fields below.");
     setBusy(true);
     try {
-      await onSave(check.value, mode);
+      await onSave(check.value, mode, photo);
     } catch (err) {
       setError(err.message);
       setFields(err.fields || {});
@@ -143,6 +145,7 @@ export default function EquipmentDrawer({ mode, item, onClose, onSave }) {
                 {EQUIPMENT_STATUSES.map((value) => <option key={value} value={value}>{EQUIPMENT_STATUS_LABELS[value]}</option>)}
               </SelectField>
             )}
+            <PhotoField photo={photo} onChange={setPhoto} currentUrl={editing ? item?.imageUrl : null} errorId={shown} />
             <ErrorText id={errorId}>{error}</ErrorText>
           </div>
 

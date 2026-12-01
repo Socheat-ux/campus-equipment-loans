@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { AuthShell, Field, SelectField, ErrorText, SuccessText } from "../auth/AuthUI.jsx";
-import { createEquipment } from "../equipment/api.js";
+import { applyPhoto, createEquipment } from "../equipment/api.js";
+import PhotoField from "../components/equipment/PhotoField.jsx";
 import { EQUIPMENT_CATEGORIES, equipmentInput } from "../../../shared/rules.js";
 
 export default function EquipmentAdd({ preview = false }) {
@@ -10,6 +11,8 @@ export default function EquipmentAdd({ preview = false }) {
   const [category, setCategory] = useState("");
   const [quantity, setQuantity] = useState("");
   const [accessories, setAccessories] = useState("");
+  const [photo, setPhoto] = useState({ file: null, remove: false });
+  const [photoKey, setPhotoKey] = useState(0); // a new key clears the file input after a save
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
   const [success, setSuccess] = useState(false);
@@ -45,12 +48,23 @@ export default function EquipmentAdd({ preview = false }) {
         setError("Please fix the fields below.");
         return;
       }
-      await createEquipment(check.value);
-      setSuccess(true);
+      const saved = await createEquipment(check.value);
       setName("");
       setCategory("");
       setQuantity("");
       setAccessories("");
+      const hadPhoto = Boolean(photo.file);
+      setPhoto({ file: null, remove: false });
+      setPhotoKey((n) => n + 1);
+      // The item exists now, so a failed photo must not send the admin back to add it twice.
+      if (hadPhoto) {
+        try {
+          await applyPhoto(saved, photo);
+        } catch (err) {
+          return setError(`The equipment was added without its photo: ${err.message} Open Edit on the dashboard to add the photo again.`);
+        }
+      }
+      setSuccess(true);
     } catch (err) {
       setError(err.message);
       setFields(err.fields || {});
@@ -108,6 +122,7 @@ export default function EquipmentAdd({ preview = false }) {
           <small className="hint">These become the return inspection checklist.</small>
           {fields.accessories && <small className="field-error">{fields.accessories}</small>}
         </div>
+        <PhotoField key={photoKey} photo={photo} onChange={setPhoto} errorId={shown} />
         <ErrorText id={errorId}>{error}</ErrorText>
         <SuccessText>{success && "Equipment added successfully."}</SuccessText>
         <button className="btn-primary" type="submit" disabled={busy}>

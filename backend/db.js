@@ -110,6 +110,13 @@ const SCHEMA = `
     RETURN NEW;
   END $$ LANGUAGE plpgsql;
   CREATE OR REPLACE TRIGGER equipment_defaults BEFORE INSERT ON equipment FOR EACH ROW EXECUTE FUNCTION equipment_defaults();
+  -- One optional photo per item, kept in the database so Render's disk can stay throwaway; updated_at versions the image URL.
+  CREATE TABLE IF NOT EXISTS equipment_images (
+    equipment_id integer PRIMARY KEY REFERENCES equipment(id) ON DELETE CASCADE,
+    mime text NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+    data bytea NOT NULL,
+    updated_at text NOT NULL DEFAULT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  );
   -- Supabase serves every table in public over its REST API. With RLS on and no policy, the anon key reads nothing;
   -- the owner role this app connects as bypasses RLS, so the app is not affected.
   ALTER TABLE users ENABLE ROW LEVEL SECURITY;
@@ -119,6 +126,7 @@ const SCHEMA = `
   ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
   ALTER TABLE return_records ENABLE ROW LEVEL SECURITY;
   ALTER TABLE email_logs ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE equipment_images ENABLE ROW LEVEL SECURITY;
 `;
 
 // The code writes SQLite-style "?" placeholders; Postgres numbers them. No SQL text in this app has a literal "?".

@@ -269,7 +269,7 @@ const LAYOUT = "export default ({ children }) => children;";
 
 test("the equipment table shows 'x of y available', also at 0", async () => {
   const page = await loadPage("frontend/src/pages/EquipmentDashboard.jsx", {
-    "equipment/api[.]js$": "export const createEquipment = 0, deleteEquipment = 0, listEquipment = 0, updateEquipment = 0;",
+    "equipment/api[.]js$": "export const applyPhoto = 0, createEquipment = 0, deleteEquipment = 0, listEquipment = 0, updateEquipment = 0;",
     "AuthContext[.]jsx$": "export const useAuth = () => globalThis.__U.auth;",
     "layouts/DashboardLayout[.]jsx$": LAYOUT,
     "equipment/EquipmentDrawer[.]jsx$": NOTHING,
@@ -288,7 +288,7 @@ test("the equipment table shows 'x of y available', also at 0", async () => {
 
 test("the equipment breadcrumb goes straight from Home to Equipment", async () => {
   const page = await loadPage("frontend/src/pages/EquipmentDashboard.jsx", {
-    "equipment/api[.]js$": "export const createEquipment = 0, deleteEquipment = 0, listEquipment = 0, updateEquipment = 0;",
+    "equipment/api[.]js$": "export const applyPhoto = 0, createEquipment = 0, deleteEquipment = 0, listEquipment = 0, updateEquipment = 0;",
     "AuthContext[.]jsx$": "export const useAuth = () => globalThis.__U.auth;",
     "layouts/DashboardLayout[.]jsx$": LAYOUT,
     "equipment/EquipmentDrawer[.]jsx$": NOTHING,
