@@ -23,9 +23,10 @@ async function request(path, { method = "GET", body } = {}) {
   return data;
 }
 
-export const listEquipment = () => request("/").then((data) => data.equipment);
+// No trailing slash: Vercel's /api/:path* rewrite does not match /api/equipment/ (trailing slash) and would serve index.html instead.
+export const listEquipment = () => request("").then((data) => data.equipment);
 export const getEquipment = (id) => request(`/${encodeURIComponent(id)}`).then((data) => data.equipment);
-export const createEquipment = (input) => request("/", { method: "POST", body: input }).then((data) => data.equipment);
+export const createEquipment = (input) => request("", { method: "POST", body: input }).then((data) => data.equipment);
 export const updateEquipment = (id, input) =>
   request(`/${encodeURIComponent(id)}`, { method: "PUT", body: input }).then((data) => data.equipment);
 export const deleteEquipment = (id) => request(`/${encodeURIComponent(id)}`, { method: "DELETE" });
