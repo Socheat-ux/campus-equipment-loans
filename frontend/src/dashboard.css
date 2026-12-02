@@ -808,4 +808,4 @@ html:has(.dash-requests-table) { scrollbar-gutter: stable; }
   border-color: var(--dash-border);
   border-radius: 9px;
 }
-.dash-history-filters .dash-csv-btn { height: 40px; margin-left: auto; }
+.dash-history-filters .dash-csv-btn { width: auto; height: 40px; margin: 0 0 0 auto; }

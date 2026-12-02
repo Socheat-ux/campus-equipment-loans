@@ -254,11 +254,11 @@ export default function AdminBorrowRequests() {
             </label>
             <label>
               Item
-              <input type="search" value={draft.item} maxLength={SEARCH_MAX} placeholder="Enter item name or asset ID" onChange={setDraftField("item")} />
+              <input type="search" value={draft.item} maxLength={SEARCH_MAX} placeholder="Enter item or asset ID" onChange={setDraftField("item")} />
             </label>
             <label>
               Borrower
-              <input type="search" value={draft.borrower} maxLength={SEARCH_MAX} placeholder="Enter borrower name or email" onChange={setDraftField("borrower")} />
+              <input type="search" value={draft.borrower} maxLength={SEARCH_MAX} placeholder="Enter name or email" onChange={setDraftField("borrower")} />
             </label>
             <button type="submit" className="dash-clear-btn">Apply</button>
             {(searching || Object.values(draft).some((value) => value.trim())) && (
