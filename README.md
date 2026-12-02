@@ -2,6 +2,12 @@
 
 A web system for borrowing and returning CADT equipment. Students and faculty sign in with their CADT email, browse equipment and send requests. Administrators approve requests and record returns.
 
+## Live site
+
+https://campus-equipment-loans.vercel.app
+
+Vercel serves the pages and forwards every `/api` call to the API on Render (https://campus-equipment-loans-iwex.onrender.com). Render's free plan sleeps when nobody uses it, so the first page load after a quiet period can take about 20 seconds. The demo log-ins are in the LMS upload, not in this repository.
+
 ## Sign in rules
 
 - Students use `LastName.FirstName@student.cadt.edu.kh`, faculty use an address ending in `@cadt.edu.kh`.
