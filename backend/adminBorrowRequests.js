@@ -173,6 +173,13 @@ export function adminBorrowRequestsRouter(db) {
     next();
   });
   router.use(requireAdmin(db));
+  // A form or text post would otherwise skip the JSON parser and reach approve, reject, return or cancel with no body.
+  // A POST with no Content-Type at all stays allowed: older clients record a return with an empty body (as GOOD).
+  router.use((req, res, next) =>
+    req.method === "POST" && req.headers["content-type"] !== undefined && !req.is("application/json")
+      ? res.status(415).json({ error: "JSON only." })
+      : next(),
+  );
 
   const findRequest = (id) => db.prepare(`${selectColumns} WHERE r.id = ?`).get(id);
   // Inside a transaction: locks the request row, so two admins acting on it at once take turns.
