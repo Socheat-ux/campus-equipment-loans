@@ -795,3 +795,17 @@ html:has(.dash-requests-table) { scrollbar-gutter: stable; }
   .dash-stat-icon { width: 40px; height: 40px; }
   .dash-top-list { padding-right: 10px; padding-left: 10px; }
 }
+
+/* History report filters (SCRUM-29): one wrapping row under the status pills. */
+.dash-history-filters { padding: 14px 22px; border-bottom: 1px solid var(--dash-border); align-items: flex-end; }
+.dash-history-filters label { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--dash-muted); }
+.dashboard .dash-history-filters input {
+  width: 170px;
+  height: 40px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  background: #fbfdff;
+  border-color: var(--dash-border);
+  border-radius: 9px;
+}
+.dash-history-filters .dash-csv-btn { width: auto; height: 40px; margin: 0 0 0 auto; }
