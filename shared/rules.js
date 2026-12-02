@@ -126,6 +126,14 @@ export function todayISO(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
 }
 
+// The Cambodia calendar day of a stored timestamp. Some columns hold UTC without a zone ("YYYY-MM-DD HH:MM:SS").
+export function cambodiaDate(timestamp) {
+  if (typeof timestamp !== "string") return null;
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(timestamp) ? `${timestamp.replace(" ", "T")}Z` : timestamp;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : todayISO(date);
+}
+
 export function addDaysISO(iso, days) {
   const date = parseISODate(iso);
   if (!date || !Number.isInteger(days)) return null;
