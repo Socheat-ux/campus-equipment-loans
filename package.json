@@ -12,10 +12,10 @@
     "dev:server": "node --env-file-if-exists=.env --watch backend/index.js",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env backend/index.js",
-    "test": "node --test backend/*.test.js",
-    "seed:test": "node --env-file-if-exists=.env backend/seed-dev.js",
-    "seed:demo": "node --env-file-if-exists=.env backend/seed-demo.js",
-    "copy-db": "node --env-file-if-exists=.env backend/copy-sqlite.js"
+    "test": "node --test \"backend/test/**/*.test.js\"",
+    "seed:test": "node --env-file-if-exists=.env backend/scripts/seed-dev.js",
+    "seed:demo": "node --env-file-if-exists=.env backend/scripts/seed-demo.js",
+    "copy-db": "node --env-file-if-exists=.env backend/scripts/copy-sqlite.js"
   },
   "dependencies": {
     "express": "^5.3.0",

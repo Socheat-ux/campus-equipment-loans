@@ -45,7 +45,7 @@ To move the data of the old SQLite version, copy `app.db` somewhere safe and run
 ## Folders
 
 - `frontend/`: the React app (`src/` and `index.html`). `vite.config.js` stays at the root and points Vite at this folder.
-- `backend/`: the Express API and its tests.
+- `backend/`: the Express API. `index.js` starts it, `app.js` mounts the routers and `db.js` opens the database. Routers are in `routes/`, the seed and copy scripts in `scripts/`, the reminder job in `jobs/`, email in `email/` and the tests in `test/`, one folder per feature.
 - `shared/rules.js`: validation rules that both the forms and the API use.
 - The root keeps `package.json`, `.env`, `data/` (the local PGlite database) and the build output `dist/`. Run every npm command from the root.
 
@@ -81,13 +81,13 @@ The page calls `GET /api/admin/overview`, which `requireAdmin(db)` protects: gue
 
 ## Add to it
 
-- Protect an API route with `requireAuth(db)` (any signed-in user) or `requireRole(db, "admin")` (only those roles; `requireRole(db, "student", "faculty")` works too) from `backend/auth.js`. Both answer 401 without a session, `requireRole` answers 403 for other roles, and both set `req.user` to `{ id, email, fullName, role }`. A misspelt role name stops the server at startup. `requireAdmin(db)` is the same as `requireRole(db, "admin")`.
-- List every new API route in `ROUTES` in `backend/roles.test.js` with who may use it. The test fails until you do, and then checks the route answers 401 and 403 to the right people.
+- Protect an API route with `requireAuth(db)` (any signed-in user) or `requireRole(db, "admin")` (only those roles; `requireRole(db, "student", "faculty")` works too) from `backend/routes/auth.js`. Both answer 401 without a session, `requireRole` answers 403 for other roles, and both set `req.user` to `{ id, email, fullName, role }`. A misspelt role name stops the server at startup. `requireAdmin(db)` is the same as `requireRole(db, "admin")`.
+- List every new API route in `ROUTES` in `backend/test/roles/basic.test.js` with who may use it. The test fails until you do, and then checks the route answers 401 and 403 to the right people.
 - Share validation between the form and the server by adding it to `shared/rules.js`, as `equipmentInput` does.
 - Mount new routers in `backend/app.js`, above the `/api` not-found handler.
 - Wrap signed-in dashboard pages in `DashboardLayout` from `frontend/src/layouts/DashboardLayout.jsx`. It brings the sidebar, the top bar and log out. Add the route in `frontend/src/App.jsx` inside `<RoleGate roles={["admin"]}>` (only those roles; list all three roles for any signed-in user). `<Gate>` is only for the log in and sign up pages, which signed-in users skip. With `RoleGate`, a signed-out visitor goes to the login page and comes back after signing in, and a signed-in user with another role sees a "not allowed" page. The browser check only decides what to show, so protect the matching API routes with `requireRole` too.
-- Put tests directly in `backend/` with a `.test.js` name, so `npm test` finds them.
-- Send a user a notification with `notify(db, { userId, type, message, reason })` from `backend/notifications.js`. A rejection needs a `reason`; a `reason` passed with an approval is ignored. The `message` can be up to 300 characters (`MESSAGE_MAX`) and the `reason` up to 500 (`REASON_MAX`). A too-long or empty `message` or `reason` makes `notify` throw, so the caller should check the administrator's reason first and answer 400. Call it inside `withTransaction(db, () => { ... })` from `backend/db.js` (it throws a `TypeError` outside one), together with the change it reports, so both are saved or neither is. The function you pass must not be `async`. New kinds of notification go in `NOTIFICATION_TYPES`.
+- Put tests in the feature folder under `backend/test/` with a `.test.js` name, so `npm test` finds them.
+- Send a user a notification with `notify(db, { userId, type, message, reason })` from `backend/routes/notifications.js`. A rejection needs a `reason`; a `reason` passed with an approval is ignored. The `message` can be up to 300 characters (`MESSAGE_MAX`) and the `reason` up to 500 (`REASON_MAX`). A too-long or empty `message` or `reason` makes `notify` throw, so the caller should check the administrator's reason first and answer 400. Call it inside `withTransaction(db, () => { ... })` from `backend/db.js` (it throws a `TypeError` outside one), together with the change it reports, so both are saved or neither is. The function you pass must not be `async`. New kinds of notification go in `NOTIFICATION_TYPES`.
 
 ## Roles
 
