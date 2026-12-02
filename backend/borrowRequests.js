@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireRole } from "./auth.js";
 import { isId, withTransaction } from "./db.js";
 import { MESSAGE_MAX, notify, notifyAdmins } from "./notifications.js";
-import { borrowDateTooFarMessage, borrowRequestInput, todayISO } from "../shared/rules.js";
+import { borrowDateTooFarMessage, borrowRequestInput, hasControlChars, todayISO } from "../shared/rules.js";
 
 const selectColumns = `
   SELECT r.id, r.equipment_id, e.name AS equipment_name, e.category AS equipment_category,
@@ -161,6 +161,19 @@ export function borrowRequestsRouter(db) {
     if (!row) return res.status(404).json({ error: "Request not found." });
     if (row.status !== "pending") return res.status(409).json({ error: "Only pending requests can be cancelled." });
 
+    // Same rules as an admin cancel: the reason is optional, at most 300 characters, and kept for the admin's Cancelled tab.
+    const reasonRaw = req.body?.reason;
+    if (reasonRaw !== undefined && reasonRaw !== null && typeof reasonRaw !== "string") {
+      return res.status(400).json({ error: "Reason must be text.", fields: { reason: "Reason must be text." } });
+    }
+    const reason = typeof reasonRaw === "string" ? reasonRaw.trim() : "";
+    if (reason.length > 300) {
+      return res.status(400).json({ error: "Reason must be 300 characters or fewer.", fields: { reason: "Reason must be 300 characters or fewer." } });
+    }
+    if (hasControlChars(reason)) {
+      return res.status(400).json({ error: "Reason cannot contain control characters.", fields: { reason: "Reason cannot contain control characters." } });
+    }
+
     try {
       await withTransaction(db, async (tx) => {
         const current = await tx
@@ -172,8 +185,8 @@ export function borrowRequestsRouter(db) {
 
         // Pending requests do not reserve stock, so cancelling them does not change equipment availability.
         const updated = await tx
-          .prepare("UPDATE borrow_requests SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'pending'")
-          .run(id, req.user.id);
+          .prepare("UPDATE borrow_requests SET status = 'cancelled', decision_reason = ? WHERE id = ? AND user_id = ? AND status = 'pending'")
+          .run(reason || null, id, req.user.id);
         if (!updated.changes) {
           throw Object.assign(new Error("Only pending requests can be cancelled."), { status: 409 });
         }
