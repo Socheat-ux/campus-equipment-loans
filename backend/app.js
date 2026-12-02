@@ -2,14 +2,14 @@ import express from "express";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { authRouter } from "./auth.js";
-import { equipmentRouter } from "./equipment.js";
-import { borrowRequestsRouter } from "./borrowRequests.js";
-import { adminBorrowRequestsRouter } from "./adminBorrowRequests.js";
-import { notificationsRouter } from "./notifications.js";
-import { overdueRouter } from "./overdue.js";
-import { overviewRouter } from "./overview.js";
-import { usersRouter } from "./users.js";
+import { authRouter } from "./routes/auth.js";
+import { equipmentRouter } from "./routes/equipment.js";
+import { borrowRequestsRouter } from "./routes/borrowRequests.js";
+import { adminBorrowRequestsRouter } from "./routes/adminBorrowRequests.js";
+import { notificationsRouter } from "./routes/notifications.js";
+import { overdueRouter } from "./routes/overdue.js";
+import { overviewRouter } from "./routes/overview.js";
+import { usersRouter } from "./routes/users.js";
 
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 
