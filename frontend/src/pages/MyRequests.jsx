@@ -6,7 +6,7 @@ import { listBorrowRequests, cancelBorrowRequest } from "../borrowRequests/api.j
 import { formatDate } from "../equipment/cards.js";
 import { ErrorText } from "../auth/AuthUI.jsx";
 import { CheckCircleIcon } from "../components/Icons.jsx";
-import { CONDITION_LABELS, EQUIPMENT_STATUS_LABELS } from "../../../shared/rules.js";
+import { CONDITION_LABELS, EQUIPMENT_STATUS_LABELS, todayISO } from "../../../shared/rules.js";
 
 export default function MyRequests() {
   const location = useLocation();
@@ -232,10 +232,8 @@ export default function MyRequests() {
 }
 
 function remainingTime(returnDate) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(`${returnDate}T00:00:00`);
-  const days = Math.ceil((due - today) / 86400000);
+  // Both are plain calendar days, counted from today in Cambodia, not the browser's zone.
+  const days = (Date.parse(returnDate) - Date.parse(todayISO())) / 86400000;
   if (days < 0) return `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}.`;
   if (days === 0) return "Due today.";
   return `${days} ${days === 1 ? "day" : "days"} remaining.`;

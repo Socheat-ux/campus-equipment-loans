@@ -7,7 +7,7 @@ import { listUsers, setUserRole } from "../users/api.js";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Toast from "../components/equipment/Toast.jsx";
 import { ErrorText } from "../auth/AuthUI.jsx";
-import { ROLES } from "../../../shared/rules.js";
+import { cambodiaDate, ROLES } from "../../../shared/rules.js";
 
 // Administrators only: the route is wrapped in RoleGate and the API checks again with requireAdmin.
 export default function UsersPage({ user: userProp, onLogout }) {
@@ -216,7 +216,7 @@ export default function UsersPage({ user: userProp, onLogout }) {
                     <td>
                       <span className={`dash-role dash-role-${person.role}`}>{roleName(person.role)}</span>
                     </td>
-                    <td>{person.createdAt?.slice(0, 10) ?? "—"}</td>
+                    <td>{cambodiaDate(person.createdAt) ?? "—"}</td>
                     <td className="dash-actions-col">
                       <div className="dash-row-actions">
                         <button

@@ -197,7 +197,7 @@ function Bell({ onNavigate }) {
               <span className="notif-item-title">{TITLES[item.type] ?? "Update"}</span>
               <span className="notif-meta">
                 <span className={`notif-chip notif-chip-${item.type}`}>{LABELS[item.type] ?? "Update"}</span>
-                <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
+                <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString(undefined, { timeZone: "Asia/Phnom_Penh" })}>
                   {timeAgo(item.createdAt)}
                 </time>
                 {fresh.has(item.id) && <span className="sr-only">New.</span>}
