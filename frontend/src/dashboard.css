@@ -591,7 +591,8 @@
 /* The description above the pills changes with each status, so the pills get their own row and never move when one is picked. */
 .dash-requests-panel .dash-panel-head { flex-direction: column; align-items: stretch; }
 /* Fixed columns, so switching status does not move them; the actions column is wide enough for two buttons and a note. */
-.dash-requests-table { table-layout: fixed; }
+/* The minimum width keeps the fixed columns readable on a phone; the table wrapper scrolls sideways instead. */
+.dash-requests-table { table-layout: fixed; min-width: 860px; }
 /* Short lists have no scrollbar and long ones do; reserving its space stops the page shifting sideways between tabs. */
 html:has(.dash-requests-table) { scrollbar-gutter: stable; }
 .dash-requests-table .dash-actions-col { width: 18rem; }
