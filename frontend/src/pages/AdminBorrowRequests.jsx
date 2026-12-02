@@ -19,9 +19,22 @@ const FILTERS = [
   { key: "returned", label: "Returned" },
   { key: "rejected", label: "Rejected" },
   { key: "cancelled", label: "Cancelled" },
+  { key: "all", label: "All" },
 ];
 
 const EMPTY_COUNTS = { pending: 0, approved: 0, returned: 0, rejected: 0, cancelled: 0 };
+
+// History report filters (SCRUM-29). The server checks them; the dates match the borrow date.
+const EMPTY_SEARCH = { from: "", to: "", item: "", borrower: "" };
+const SEARCH_MAX = 100;
+
+// The CSV link carries the same filters as the list, so the file holds exactly the rows on screen.
+const csvHref = ({ status, due }, search) => {
+  const query = new URLSearchParams({ status });
+  if (due) query.set("due", due);
+  for (const [name, value] of Object.entries(search)) if (value.trim()) query.set(name, value.trim());
+  return `/api/admin/borrow-requests/export.csv?${query}`;
+};
 
 // Links from the overview arrive as a query string, so the list can open with the matching filter already applied.
 const readFilter = () => {
@@ -60,19 +73,23 @@ export default function AdminBorrowRequests() {
   const [returnedAccessories, setReturnedAccessories] = useState([]);
   const [returnNotes, setReturnNotes] = useState("");
   const [returnError, setReturnError] = useState("");
+  // Kept last: page tests read the earlier useState slots by position.
+  const [search, setSearch] = useState(EMPTY_SEARCH); // applied to the list and the CSV
+  const [draft, setDraft] = useState(EMPTY_SEARCH); // what the admin is typing
   const { status, due } = filter;
+  const searching = Object.values(search).some((value) => value.trim());
   // A pending request whose start date is before today (Cambodia day from the server) can only be rejected.
   const startPassed = (request) => request.status === "pending" && request.borrowDate < (data.today ?? todayISO());
   // An admin who was promoted from student may see their own requests; another admin has to approve those.
   const ownRequest = (request) => data.viewerId !== undefined && request.userId === data.viewerId;
   const canApprove = (request) => !startPassed(request) && !ownRequest(request);
 
-  const load = useCallback(async (nextFilter) => {
+  const load = useCallback(async (nextFilter, nextSearch) => {
     setLoading(true);
     setError("");
     try {
       const requested = requestFilter(nextFilter);
-      setData(await listAdminBorrowRequests(requested.status, requested.due));
+      setData(await listAdminBorrowRequests(requested.status, requested.due, nextSearch));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -81,8 +98,8 @@ export default function AdminBorrowRequests() {
   }, []);
 
   useEffect(() => {
-    load(filter);
-  }, [load, filter]);
+    load(filter, search);
+  }, [load, filter, search]);
 
   const closeReview = () => {
     if (busy) return;
@@ -112,7 +129,7 @@ export default function AdminBorrowRequests() {
       setReview(null);
       setStage("review");
       setReason("");
-      await load(filter);
+      await load(filter, search);
     } catch (err) {
       setToast({ type: "error", message: err.message });
     } finally {
@@ -151,7 +168,7 @@ export default function AdminBorrowRequests() {
       setReturning(null);
       const equipmentStatus = returnCondition === "GOOD" ? "AVAILABLE" : returnCondition === "MISSING_ACCESSORIES" ? "INSPECTION_REQUIRED" : "MAINTENANCE";
       setToast({ type: "success", message: `Return recorded. Equipment status: ${EQUIPMENT_STATUS_LABELS[equipmentStatus]}.` });
-      await load(filter);
+      await load(filter, search);
     } catch (err) {
       setReturnError(err.message);
     } finally {
@@ -160,7 +177,17 @@ export default function AdminBorrowRequests() {
   };
 
   const pending = data.counts.pending ?? 0;
-  const countFor = (key) => data.counts[key] ?? 0;
+  const countFor = (key) =>
+    key === "all" ? Object.keys(EMPTY_COUNTS).reduce((sum, name) => sum + (data.counts[name] ?? 0), 0) : data.counts[key] ?? 0;
+  const setDraftField = (name) => (event) => setDraft((current) => ({ ...current, [name]: event.target.value }));
+  const applySearch = (event) => {
+    event.preventDefault();
+    setSearch(draft);
+  };
+  const clearSearch = () => {
+    setDraft(EMPTY_SEARCH);
+    setSearch(EMPTY_SEARCH);
+  };
   const chooseFilter = (key) => {
     const next = { status: key, due: key === "dueToday" ? "today" : "" };
     setFilter(next);
@@ -195,6 +222,8 @@ export default function AdminBorrowRequests() {
                     ? "Completed equipment returns and their inspection results."
                   : status === "cancelled"
                     ? "Cancelled requests with reason (when provided)."
+                  : status === "all"
+                    ? "Every request in the borrowing history."
                     : "Approve or reject equipment loans submitted by students and faculty."}
               </p>
             </div>
@@ -214,19 +243,55 @@ export default function AdminBorrowRequests() {
             </div>
           </div>
 
+          <form className="dash-filters dash-history-filters" aria-label="Filter the borrowing history" onSubmit={applySearch}>
+            <label>
+              Borrowed from
+              <input type="date" value={draft.from} max={draft.to || undefined} onChange={setDraftField("from")} />
+            </label>
+            <label>
+              Borrowed to
+              <input type="date" value={draft.to} min={draft.from || undefined} onChange={setDraftField("to")} />
+            </label>
+            <label>
+              Item
+              <input type="search" value={draft.item} maxLength={SEARCH_MAX} placeholder="Enter item name or asset ID" onChange={setDraftField("item")} />
+            </label>
+            <label>
+              Borrower
+              <input type="search" value={draft.borrower} maxLength={SEARCH_MAX} placeholder="Enter borrower name or email" onChange={setDraftField("borrower")} />
+            </label>
+            <button type="submit" className="dash-clear-btn">Apply</button>
+            {(searching || Object.values(draft).some((value) => value.trim())) && (
+              <button type="button" className="dash-clear-btn" onClick={clearSearch}>
+                Clear
+              </button>
+            )}
+            <a className="btn-primary dash-add-btn dash-csv-btn" href={csvHref(requestFilter(filter), search)} download>
+              Download CSV
+            </a>
+          </form>
+
           {loading && <p className="dash-empty">Loading requests…</p>}
 
           {!loading && error && (
             <div className="dash-empty">
               <ErrorText>{error}</ErrorText>
-              <button type="button" className="dash-clear-btn" onClick={() => load(filter)}>
+              <button type="button" className="dash-clear-btn" onClick={() => load(filter, search)}>
                 Try again
               </button>
             </div>
           )}
 
           {!loading && !error && data.requests.length === 0 && (
-            <p className="dash-empty">{status === "dueToday" ? "No approved loans are due today." : `No ${status} requests.`}</p>
+            <p className="dash-empty">
+              {searching
+                ? "No requests match these filters."
+                : status === "dueToday"
+                  ? "No approved loans are due today."
+                  : status === "all"
+                    ? "No requests yet."
+                    : `No ${status} requests.`}
+            </p>
           )}
 
           {!loading && !error && data.requests.length > 0 && (
@@ -307,6 +372,8 @@ export default function AdminBorrowRequests() {
                             </div>
                           ) : request.status === "rejected" && request.decisionReason ? (
                             <span className="dash-status is-out">Reason: {request.decisionReason}</span>
+                          ) : status === "all" ? (
+                            <span className="dash-status">{request.status[0].toUpperCase() + request.status.slice(1)}</span>
                           ) : null}
                         </td>
                       )}
@@ -541,7 +608,7 @@ export default function AdminBorrowRequests() {
                     setToast({ type: "success", message: "Request cancelled." });
                     setAdminCancel(null);
                     setAdminCancelReason("");
-                    await load(filter);
+                    await load(filter, search);
                   } catch (err) {
                     setToast({ type: "error", message: err.message });
                   } finally {

@@ -21,9 +21,14 @@ async function request(path, { method = "GET", body } = {}) {
   return data;
 }
 
-export const listAdminBorrowRequests = (status, due) =>
+// search: optional { from, to, item, borrower } for the history report; empty values are left out.
+export const listAdminBorrowRequests = (status, due, search = {}) => {
+  const query = new URLSearchParams({ status });
+  if (due) query.set("due", due);
+  for (const [name, value] of Object.entries(search)) if (value?.trim()) query.set(name, value.trim());
   // No slash before "?": Vercel's /api/:path* rewrite does not forward a trailing slash and would serve index.html.
-  request(`?status=${encodeURIComponent(status)}${due ? `&due=${encodeURIComponent(due)}` : ""}`).then((data) => data);
+  return request(`?${query}`);
+};
 export const approveBorrowRequest = (id) =>
   request(`/${encodeURIComponent(id)}/approve`, { method: "POST", body: {} }).then((data) => data.request);
 export const rejectBorrowRequest = (id, reason) =>
